@@ -33,7 +33,7 @@ internal class RabbitMQInitializerHostedService(
             durable: true,
             exclusive: false,
             autoDelete: false,
-            arguments: new Dictionary<string, object> { ["x-dead-letter-exchange"] = configuration.DeadLetterName },
+            arguments: new Dictionary<string, object?> { ["x-dead-letter-exchange"] = configuration.DeadLetterName },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         await subscriptionChannel.BasicQosAsync(0, 1, false, cancellationToken).ConfigureAwait(false);
 

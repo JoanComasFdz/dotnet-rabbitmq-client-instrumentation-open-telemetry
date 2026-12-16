@@ -60,7 +60,7 @@ namespace InstrumentedRabbitMqDotNetClient.Publishing
             // Persistent: a message waiting in a durable queue survives a restart of RabbitMQ.
             var basicProperties = new BasicProperties { Persistent = true };
             var activity = _rabbitMQDiagnosticSource.StartSend(basicProperties, _configuration.Exchange, theEvent.EventName);
-            Exception error = null;
+            Exception? error = null;
 
             try
             {
