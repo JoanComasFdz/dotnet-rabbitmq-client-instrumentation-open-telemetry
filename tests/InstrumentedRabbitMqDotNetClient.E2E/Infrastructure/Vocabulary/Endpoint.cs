@@ -1,4 +1,4 @@
-using Dunet;
+﻿using Dunet;
 
 namespace InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Vocabulary;
 
@@ -8,12 +8,15 @@ public partial record Endpoint
 {
     partial record Publish;
 
+    partial record PublishFailing;
+
     partial record Unlisted(string Shown);
 
-    private static readonly Endpoint[] Listed = [new Publish()];
+    private static readonly Endpoint[] Listed = [new Publish(), new PublishFailing()];
 
     public string ToShownText() => Match(
         publish => "GET /publish",
+        publishFailing => "GET /publish-failing",
         unlisted => unlisted.Shown);
 
     public static Endpoint Read(string shown) =>

@@ -57,7 +57,8 @@ namespace InstrumentedRabbitMqDotNetClient.Publishing
         private async Task PublishEventAsync(IEvent theEvent, string payload, CancellationToken cancellationToken)
         {
             // A new instance per message, so headers (trace context) of a previous publish never leak into the next one.
-            var basicProperties = new BasicProperties();
+            // Persistent: a message waiting in a durable queue survives a restart of RabbitMQ.
+            var basicProperties = new BasicProperties { Persistent = true };
             var activity = _rabbitMQDiagnosticSource.StartSend(basicProperties, theEvent.EventName, payload);
             var failure = false;
 

@@ -100,14 +100,25 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
         }
         catch (Exception)
         {
-            // Already logged in HandleMessage. The message is acknowledged anyway, as before.
+            // Already logged in HandleMessage.
             failure = true;
         }
         finally
         {
-            await _subscribingChannel.Channel
-                .BasicAckAsync(ea.DeliveryTag, multiple: false, ea.CancellationToken)
-                .ConfigureAwait(false);
+            if (failure)
+            {
+                // Not requeued: RabbitMQ moves the message to the dead-letter queue, so it is neither lost nor retried forever.
+                await _subscribingChannel.Channel
+                    .BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: false, ea.CancellationToken)
+                    .ConfigureAwait(false);
+            }
+            else
+            {
+                await _subscribingChannel.Channel
+                    .BasicAckAsync(ea.DeliveryTag, multiple: false, ea.CancellationToken)
+                    .ConfigureAwait(false);
+            }
+
             _rabbitMQDiagnosticSource.Stop(activity, failure);
             _logger.LogDebug("Finished processing {EventName} on Operation Id {OperationId}.", eventName, operationId);
         }

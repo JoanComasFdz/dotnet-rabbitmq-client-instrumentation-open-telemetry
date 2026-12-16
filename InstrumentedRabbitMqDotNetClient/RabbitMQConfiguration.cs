@@ -14,6 +14,11 @@ namespace InstrumentedRabbitMqDotNetClient
 
         public string QueueName { get; set; }
 
+        /// <summary>
+        /// The exchange and the queue (both have this name) that receive a message whose handler failed.
+        /// </summary>
+        public string DeadLetterName => $"{QueueName}.dead-letter";
+
         public Uri Uri => new Uri($"amqp://{Host}");
     }
 }

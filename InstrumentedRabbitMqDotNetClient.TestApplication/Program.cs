@@ -56,5 +56,13 @@ async Task<string> Publish([FromServices] IEventPublisher eventPublisher, Cancel
 
 app.MapGet("/publish", Publish);
 
+async Task<string> PublishFailing([FromServices] IEventPublisher eventPublisher, CancellationToken cancellationToken)
+{
+    await eventPublisher.PublishAsync(new TestFailingEvent(), cancellationToken);
+    return $"Event Published at {DateTime.Now.ToLongDateString()} - {DateTime.Now.ToLongTimeString()}";
+}
+
+app.MapGet("/publish-failing", PublishFailing);
+
 
 app.Run();

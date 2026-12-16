@@ -7,7 +7,7 @@ translated from Appium and an app on a phone to HTTP and services in containers:
 | There | Here |
 |---|---|
 | The phone, its screens and dialogs (`Phone.BaconReader.Main.Toolbar`) | The APIs and their endpoints (`Api.TestApplication.Publish`) |
-| The fake Reddit, which records what the app sent | Jaeger, which shows the trace of what the system did (`Jaeger.Trace`) |
+| The fake Reddit, which records what the app sent | Jaeger, which shows the trace of what the system did (`Jaeger.Trace`), and RabbitMQ's queues (`RabbitMq`) |
 | A patched app, installed fresh per scenario | Every component in a container, started once per run; a fresh trace per scenario |
 | `[Theory, PlayOnPhone]` with a `Screen` | `[PlayAgainstContainers]` |
 | Unhandled requests to the fake Reddit fail the scenario | Errors the TestApplication logged during the scenario fail it |
@@ -68,7 +68,7 @@ public sealed class PublishTests : BaseE2E
 - Its name says what the system does, in its own words, each word capitalized:
   `PublishingAnEventTracesTheRequestBothEventsAndTheirHandlersInOneTrace`.
 - The body is `// Given` at most once, then a `// When` and a `// Then` for each round, in order. It calls only `Api`,
-  `Jaeger` and `Asserting.That`: no `HttpClient`, no URLs, no Testcontainers, no JSON, no `Assert.*`, no delays.
+  `Jaeger`, `RabbitMq`, `Containers` and `Asserting.That`: no `HttpClient`, no URLs, no Testcontainers, no JSON, no `Assert.*`, no delays.
 - Strings appear only for text the system composes around names and numbers (a message's body, a response's text).
 - `ScenarioShapeTests` (`dotnet test`, no Docker needed) fails a scenario class that isn't public, sealed and named
   `…Tests`, isn't in `Scenarios/<Domain>/<Topic>/<Topic>Tests.cs` with the namespace `….Scenarios.<Domain>`, has a
@@ -89,22 +89,30 @@ public sealed class PublishTests : BaseE2E
 
   It runs in a container, never in the test process: the library finds the subscriptions in the entry assembly, and
   that is what production runs;
-- **a fresh trace per scenario** (`TraceContext`): every request the scenario makes carries it in `traceparent`, so
-  everything the system does for the scenario is in that one trace, which is the only one its `Jaeger` reads. That is
-  what isolates the scenarios from one another on shared components;
+- **a fresh trace per scenario** (`TraceContext`): every request and message the scenario sends carries it in
+  `traceparent`, so everything the system does for the scenario is in that one trace, which is the only one its
+  `Jaeger` reads, and its `RabbitMq` shows only the queued messages that carry it. That is what isolates the scenarios
+  from one another on shared components;
+- **after the scenario**, the TestApplication started again if the scenario left it stopped;
 - **after the scenario**, a failure listing every error or critical entry the TestApplication logged while it played
-  (`Containers/TestApplicationLog`): a handler that threw fails the scenario even when what it checks passed;
-- the `Api` and `Jaeger` properties.
+  (`Containers/TestApplicationLog`): a handler that threw fails the scenario even when what it checks passed. A
+  scenario that makes the app fail on purpose names what it expects logged:
+  `[ExpectsTheTestApplicationToLog("Error executing event handler 'FailingSubscription'")]`;
+- the `Api`, `Jaeger`, `RabbitMq` and `Containers` properties.
 
 A scenario never repeats any of that.
 
-## c. Api and Jaeger
+## c. Api, Jaeger, RabbitMq and Containers
 
 `Infrastructure/Http/` models the APIs as a client calls them; `Infrastructure/Tracing/` models Jaeger as someone
-reading the scenario's trace in it sees it.
+reading the scenario's trace in it sees it; `Infrastructure/Broker/` models RabbitMQ as an operator sees it in its
+management UI; `Containers` stops and starts a component's container, as a deploy or a crash would.
 - **`Api`**: one property per service (`Api.TestApplication`), one class per endpoint, named as the service maps it
   (`GET /publish` → `Api.TestApplication.Publish`, `PublishEndpoint`).
 - **`Jaeger.Trace`**: the scenario's trace.
+- **`RabbitMq`**: the TestApplication's exchange (`RabbitMq.Exchange.PublishAsync(event)`, as another service would
+  publish) and queues (`RabbitMq.DeadLetterQueue`).
+- **`Containers.TestApplication`**: `StopAsync()`, `StartAsync()` (which waits until the app consumes again).
 - Every member goes over the network, so every member is async with an `Async` suffix:
   - **Act**, by the HTTP verb: `GetAsync()`, `PostAsync(…)`…;
   - **Wait**: `WaitUntil<what is expected>Async` (`Jaeger.Trace.WaitUntilShowsAsync(span)`), always for something a
@@ -112,8 +120,8 @@ reading the scenario's trace in it sees it.
   - **Read**: `ReadAsync()` returns an immutable record snapshot (`PublishResponseSnapshot`, `TraceSnapshot`), never
     the raw HTTP response or JSON: vocabulary values (rule e) where it shows one kind of thing.
 - Every request goes through `Requests`, never straight to an `HttpClient`: it carries the scenario's trace.
-- Paths and Jaeger's JSON are private to their class: `PublishEndpoint` knows `/publish`, `JaegerQuery` knows Jaeger's
-  query API.
+- Paths and JSON are private to their class: `TestApplicationApi` knows `/publish`, `JaegerQuery` knows Jaeger's
+  query API, `ManagementApi` knows RabbitMQ's.
 - Snapshots don't retry: a scenario waits for what it expects before it reads.
 
 ## d. Assertions

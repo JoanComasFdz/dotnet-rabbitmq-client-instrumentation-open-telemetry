@@ -1,4 +1,4 @@
-using DotNet.Testcontainers.Builders;
+﻿using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using DotNet.Testcontainers.Networks;
 using Testcontainers.RabbitMq;
@@ -29,6 +29,11 @@ public sealed class Components : IAsyncDisposable
     private const string RabbitMqPassword = "e2e";
     private const string Exchange = "e2e.e.topic";
 
+    /// <summary>The TestApplication's queue: the library names it after the service (<c>AddRabbitMQ(serviceName)</c>).</summary>
+    private const string TestApplicationQueue = "RabbitMQTestApplication";
+
+    private const ushort RabbitMqManagementPort = 15672;
+
     private const ushort JaegerQueryPort = 16686;
     private const ushort JaegerOtlpHttpPort = 4318;
     private const ushort TestApplicationPort = 8080;
@@ -45,6 +50,15 @@ public sealed class Components : IAsyncDisposable
     public Uri TestApplicationUrl { get; private set; } = null!;
 
     public Uri JaegerUrl { get; private set; } = null!;
+
+    /// <summary>RabbitMQ's management HTTP API, with the credentials in <see cref="RabbitMqCredentials"/>.</summary>
+    public Uri RabbitMqManagementUrl { get; private set; } = null!;
+
+    public (string User, string Password) RabbitMqCredentials => (RabbitMqUser, RabbitMqPassword);
+
+    public string TestApplicationExchange => Exchange;
+
+    public string TestApplicationDeadLetterQueue => $"{TestApplicationQueue}.dead-letter";
 
     public IContainer TestApplication => _testApplication ?? throw new InvalidOperationException("The components haven't started.");
 
@@ -66,6 +80,7 @@ public sealed class Components : IAsyncDisposable
                 .WithNetworkAliases(RabbitMqAlias)
                 .WithUsername(RabbitMqUser)
                 .WithPassword(RabbitMqPassword)
+                .WithPortBinding(RabbitMqManagementPort, true)
                 .Build();
 
             _jaeger = new ContainerBuilder(JaegerImage)
@@ -99,11 +114,46 @@ public sealed class Components : IAsyncDisposable
 
             TestApplicationUrl = UrlOf(_testApplication, TestApplicationPort);
             JaegerUrl = UrlOf(_jaeger, JaegerQueryPort);
+            RabbitMqManagementUrl = UrlOf(_rabbitMq, RabbitMqManagementPort);
         }
         finally
         {
             _starting.Release();
         }
+    }
+
+    /// <summary>Whether the TestApplication's container is running: a scenario may have stopped it.</summary>
+    public bool TestApplicationIsRunning => TestApplication.State == TestcontainersStates.Running;
+
+    public Task StopTestApplicationAsync(CancellationToken cancellationToken) => TestApplication.StopAsync(cancellationToken);
+
+    /// <summary>
+    /// Starts the TestApplication's container again, and waits until this start bound every subscription (the log
+    /// still holds the previous start's). Docker maps its port anew.
+    /// </summary>
+    public async Task StartTestApplicationAsync(CancellationToken cancellationToken)
+    {
+        var startedAt = DateTime.UtcNow;
+        await TestApplication.StartAsync(cancellationToken);
+
+        var until = DateTime.UtcNow.AddSeconds(60);
+        while (true)
+        {
+            var (stdout, _) = await TestApplication.GetLogsAsync(startedAt, DateTime.UtcNow.AddSeconds(1), ct: cancellationToken);
+            if (stdout.Contains(TestApplicationReady, StringComparison.Ordinal))
+            {
+                break;
+            }
+
+            if (DateTime.UtcNow > until)
+            {
+                throw new TimeoutException($"The TestApplication didn't log \"{TestApplicationReady}\" within 60 s of starting again.");
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+        }
+
+        TestApplicationUrl = UrlOf(TestApplication, TestApplicationPort);
     }
 
     private static Uri UrlOf(IContainer container, ushort port) =>

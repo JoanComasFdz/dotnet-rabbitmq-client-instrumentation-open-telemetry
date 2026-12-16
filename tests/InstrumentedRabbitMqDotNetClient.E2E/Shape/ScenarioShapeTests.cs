@@ -12,7 +12,7 @@ public sealed partial class ScenarioShapeTests
 {
     private const string ScenariosNamespace = "InstrumentedRabbitMqDotNetClient.E2E.Scenarios";
 
-    // What only Infrastructure/ may touch: a scenario calls Api, Jaeger and Asserting.That.
+    // What only Infrastructure/ may touch: a scenario calls Api, Jaeger, RabbitMq, Containers and Asserting.That.
     private static readonly string[] Forbidden =
         ["HttpClient", "Assert.", "Task.Delay", "Thread.Sleep", "Testcontainers", "JsonDocument", "http://", "https://"];
 
@@ -62,7 +62,7 @@ public sealed partial class ScenarioShapeTests
     }
 
     [Theory, MemberData(nameof(Scenarios))]
-    public void CallsOnlyApiJaegerAndAssertingThat(string scenario)
+    public void CallsOnlyTheInfrastructurePropertiesAndAssertingThat(string scenario)
     {
         var source = SourceOf(TypeOf(scenario));
 

@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using JoanComasFdz.AssertingThat;
 
 namespace InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Http.TestApplication;
@@ -14,7 +14,7 @@ public static class PublishResponseSnapshotAssertions
         var response = assertingThat.InstanceToAssert;
         Assert.True(
             response.StatusCode == HttpStatusCode.OK && response.Shown.StartsWith(Published, StringComparison.Ordinal),
-            $"GET /publish answers {(int)response.StatusCode} \"{response.Shown}\", but 200 \"{Published}…\" was expected.");
+            $"{response.Endpoint.ToShownText()} answers {(int)response.StatusCode} \"{response.Shown}\", but 200 \"{Published}…\" was expected.");
         return assertingThat;
     }
 }

@@ -1,4 +1,4 @@
-using Dunet;
+﻿using Dunet;
 
 namespace InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Vocabulary;
 
@@ -10,13 +10,16 @@ public partial record Event
 
     partial record TestEventTwo;
 
+    partial record TestFailingEvent;
+
     partial record Unlisted(string Shown);
 
-    private static readonly Event[] Listed = [new TestEvent(), new TestEventTwo()];
+    private static readonly Event[] Listed = [new TestEvent(), new TestEventTwo(), new TestFailingEvent()];
 
     public string ToShownText() => Match(
         testEvent => "test.event",
         testEventTwo => "test.event.two",
+        testFailingEvent => "test.event.failing",
         unlisted => unlisted.Shown);
 
     public static Event Read(string shown) =>

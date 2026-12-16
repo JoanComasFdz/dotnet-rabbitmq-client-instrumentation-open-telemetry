@@ -1,4 +1,4 @@
-using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Http.TestApplication;
+﻿using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Http.TestApplication;
 
 namespace InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Http;
 
@@ -7,7 +7,8 @@ public sealed class Api : IDisposable
 {
     private readonly Requests _requests;
 
-    public Api(Uri testApplicationUrl, TraceContext trace)
+    /// <param name="testApplicationUrl">Where the TestApplication answers now: Docker maps its port anew when it restarts.</param>
+    public Api(Func<Uri> testApplicationUrl, TraceContext trace)
     {
         _requests = new Requests(testApplicationUrl, trace);
         TestApplication = new TestApplicationApi(_requests);
