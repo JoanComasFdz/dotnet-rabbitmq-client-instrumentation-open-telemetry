@@ -75,9 +75,10 @@ namespace InstrumentedRabbitMqDotNetClient.Publishing
                         cancellationToken: cancellationToken)
                     .ConfigureAwait(false);
 
+                // Never the payload: an event's content can be personal or secret, and logs are kept and shown widely.
                 _logger.LogDebug(
-                    "Published event {@PublishedEvent} to exchange {ExchangeName} with RootActivityId {RootActivityId}, ActivityId {ActivityId}, ActivityParentId {ActivityParentId}.",
-                    payload,
+                    "Published event {EventName} to exchange {ExchangeName} with RootActivityId {RootActivityId}, ActivityId {ActivityId}, ActivityParentId {ActivityParentId}.",
+                    theEvent.EventName,
                     _configuration.Exchange,
                     activity.RootId,
                     activity.Id,
@@ -85,7 +86,7 @@ namespace InstrumentedRabbitMqDotNetClient.Publishing
             }
             catch (Exception ex)
             {
-                _logger.LogError("Error when publishing event {eventName} with payload {eventPayload}: {@exception}", theEvent.EventName, payload, ex);
+                _logger.LogError(ex, "Error when publishing event {EventName} to exchange {ExchangeName}.", theEvent.EventName, _configuration.Exchange);
                 error = ex;
                 throw;
             }

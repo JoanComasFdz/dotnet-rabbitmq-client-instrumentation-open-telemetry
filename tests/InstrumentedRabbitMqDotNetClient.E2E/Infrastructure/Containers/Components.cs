@@ -106,6 +106,8 @@ public sealed class Components : IAsyncDisposable
                 .WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", $"http://{JaegerAlias}:{JaegerOtlpHttpPort}")
                 .WithEnvironment("OTEL_BSP_SCHEDULE_DELAY", "500")
                 .WithEnvironment("Logging__Console__FormatterName", "simple")
+                // The library's Debug entries too: a scenario reads the log for what it must not show.
+                .WithEnvironment("Logging__LogLevel__InstrumentedRabbitMqDotNetClient", "Debug")
                 .WithPortBinding(TestApplicationPort, true)
                 .WithWaitStrategy(Wait.ForUnixContainer().UntilMessageIsLogged(TestApplicationReady))
                 .Build();

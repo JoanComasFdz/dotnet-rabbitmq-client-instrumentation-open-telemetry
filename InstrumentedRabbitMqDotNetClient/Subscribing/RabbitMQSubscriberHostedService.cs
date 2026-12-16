@@ -142,13 +142,12 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
         }
         catch (Exception ex)
         {
+            // Never the message's content: an event can be personal or secret, and logs are kept and shown widely.
             _logger.LogError(
-                "Error executing event handler '{Handler}' for message '{Content}': {ExceptionType}:{ExceptionMessage}.\r\nStackTrace:\r\n{LibEventBusMessageSubscriptionStackTrace}",
+                ex,
+                "Error executing event handler '{Handler}' for event {EventName}; the message goes to the dead-letter queue.",
                 wrapper?.SubscriptionType.Name,
-                content,
-                ex.GetType(),
-                ex.Message,
-                ex.StackTrace);
+                eventName);
             throw;
         }
     }

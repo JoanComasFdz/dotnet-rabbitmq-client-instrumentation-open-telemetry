@@ -1,5 +1,6 @@
-using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure;
+﻿using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure;
 using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Broker;
+using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Containers;
 using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Http.TestApplication;
 using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Tracing;
 using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Vocabulary;
@@ -28,6 +29,7 @@ public sealed class DeadLetterTests : BaseE2E
         // Then
         var deadLetters = await RabbitMq.DeadLetterQueue.ReadAsync();
         var trace = await Jaeger.Trace.ReadAsync();
+        var log = await Containers.TestApplication.ReadLogAsync();
         Asserting.That(deadLetters).Holds(new Event.TestFailingEvent());
         Asserting.That(trace)
             .ShowsTheChain(
@@ -35,5 +37,6 @@ public sealed class DeadLetterTests : BaseE2E
                 new Span.Sent(new Event.TestFailingEvent()),
                 new Span.Processed(new Event.TestFailingEvent()))
             .HasOnlyFailed(new Span.Processed(new Event.TestFailingEvent()));
+        Asserting.That(log).ShowsNoMessageBodies();
     }
 }
