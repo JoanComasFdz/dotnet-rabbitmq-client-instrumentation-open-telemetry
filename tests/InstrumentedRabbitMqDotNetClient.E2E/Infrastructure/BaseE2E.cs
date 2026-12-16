@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Broker;
 using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Containers;
 using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Http;
@@ -47,7 +47,7 @@ public abstract class BaseE2E : IAsyncLifetime
         Api = new Api(() => _components.TestApplicationUrl, trace);
         Jaeger = new Jaeger(_components.JaegerUrl, trace);
         RabbitMq = new RabbitMq(_components, trace);
-        Containers = new RunningContainers(_components);
+        Containers = new RunningContainers(_components, _startedAt);
     }
 
     public async ValueTask DisposeAsync()

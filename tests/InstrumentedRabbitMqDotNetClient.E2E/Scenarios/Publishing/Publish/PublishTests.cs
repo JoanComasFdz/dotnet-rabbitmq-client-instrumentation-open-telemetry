@@ -1,4 +1,5 @@
 ﻿using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure;
+using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Containers;
 using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Http.TestApplication;
 using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Tracing;
 using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Vocabulary;
@@ -25,6 +26,7 @@ public sealed class PublishTests : BaseE2E
 
         // Then
         var trace = await Jaeger.Trace.ReadAsync();
+        var log = await Containers.TestApplication.ReadLogAsync();
         // The trace context travels in the messages' headers: each process span is the child of the send before it.
         Asserting.That(trace)
             .ShowsTheChain(
@@ -37,5 +39,6 @@ public sealed class PublishTests : BaseE2E
             .HasNoFailedSpans()
             .RecordsNoMessageBodies()
             .FollowsTheMessagingConventions();
+        Asserting.That(log).ShowsNoMessageBodies();
     }
 }
