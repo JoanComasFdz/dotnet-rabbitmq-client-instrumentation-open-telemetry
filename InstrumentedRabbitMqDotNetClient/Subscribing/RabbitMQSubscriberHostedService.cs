@@ -22,7 +22,7 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
     private readonly ISubscribingChannel _subscribingChannel;
     private readonly IRabbitMQDiagnosticSource _rabbitMQDiagnosticSource;
 
-    private EventingBasicConsumer _consumer;
+    private AsyncEventingBasicConsumer _consumer;
 
     public RabbitMQSubscriberHostedService(
         RabbitMQConfiguration configuration,
@@ -40,34 +40,30 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
         _rabbitMQDiagnosticSource = rabbitMQDiagnosticSource;
     }
 
-    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         stoppingToken.ThrowIfCancellationRequested();
 
-        ConfigureConsumer();
+        await ConfigureConsumerAsync(stoppingToken).ConfigureAwait(false);
 
-        AddSubscriptions();
-
-        return Task.CompletedTask;
+        await AddSubscriptionsAsync(stoppingToken).ConfigureAwait(false);
     }
 
-    private void ConfigureConsumer()
+    private async Task ConfigureConsumerAsync(CancellationToken cancellationToken)
     {
         _logger.LogDebug("Configuring consumer...");
 
-        _consumer = new EventingBasicConsumer(_subscribingChannel.Channel);
-        _consumer.Received += ReceivedEventHandler;
-        _consumer.Shutdown += OnConsumerShutdown;
-        _consumer.Registered += OnConsumerRegistered;
-        _consumer.Unregistered += OnConsumerUnregistered;
-        _consumer.ConsumerCancelled += OnConsumerConsumerCancelled;
+        _consumer = new AsyncEventingBasicConsumer(_subscribingChannel.Channel);
+        _consumer.ReceivedAsync += ReceivedEventHandlerAsync;
 
-        _subscribingChannel.Channel.BasicConsume(_configuration.QueueName, false, _consumer);
+        await _subscribingChannel.Channel
+            .BasicConsumeAsync(_configuration.QueueName, autoAck: false, consumer: _consumer, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
 
         _logger.LogDebug("Consumer configured queue '{QueueName}'.", _configuration.QueueName);
     }
 
-    private void AddSubscriptions()
+    private async Task AddSubscriptionsAsync(CancellationToken cancellationToken)
     {
         foreach (var eventName in _eventSubscriptionFactory.EventNames)
         {
@@ -75,37 +71,46 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
                 _configuration.QueueName,
                 _configuration.Exchange,
                 eventName);
-            _subscribingChannel.Channel.QueueBind(queue: _configuration.QueueName, exchange: _configuration.Exchange, routingKey: eventName);
+            await _subscribingChannel.Channel
+                .QueueBindAsync(queue: _configuration.QueueName, exchange: _configuration.Exchange, routingKey: eventName, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
         }
 
         _logger.LogInformation("All event subscriptions bound!");
     }
 
-    private void OnConsumerConsumerCancelled(object sender, ConsumerEventArgs e) { }
-    private void OnConsumerUnregistered(object sender, ConsumerEventArgs e) { }
-    private void OnConsumerRegistered(object sender, ConsumerEventArgs e) { }
-    private void OnConsumerShutdown(object sender, ShutdownEventArgs e) { }
-
-    private void ReceivedEventHandler(object model, BasicDeliverEventArgs ea)
+    private async Task ReceivedEventHandlerAsync(object sender, BasicDeliverEventArgs ea)
     {
         var eventName = ea.RoutingKey;
         var activity = _rabbitMQDiagnosticSource.StartProcess(
             ea.BasicProperties,
             eventName);
         var operationId = activity.TraceId.ToString();
-        var message = Encoding.UTF8.GetString(ea.Body.ToArray());
+        // The body is only valid during this handler, so it is decoded right away.
+        var message = Encoding.UTF8.GetString(ea.Body.Span);
+        var failure = false;
 
-        _logger.LogDebug("Received {eventName} with Operation Id {RequestId}. Processing...",
+        _logger.LogDebug("Received {EventName} with Operation Id {RequestId}. Processing...",
             eventName,
             operationId);
 
-        HandleMessage(operationId, eventName, message)
-            .ContinueWith(a =>
-            {
-                _subscribingChannel.Channel.BasicAck(ea.DeliveryTag, false);
-                _rabbitMQDiagnosticSource.Stop(activity, a.IsFaulted);
-                _logger.LogDebug("Finished processing {eventName} on Operation Id {OperationId} and Parent Operation Id.", eventName, operationId);
-            });
+        try
+        {
+            await HandleMessage(operationId, eventName, message).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Already logged in HandleMessage. The message is acknowledged anyway, as before.
+            failure = true;
+        }
+        finally
+        {
+            await _subscribingChannel.Channel
+                .BasicAckAsync(ea.DeliveryTag, multiple: false, ea.CancellationToken)
+                .ConfigureAwait(false);
+            _rabbitMQDiagnosticSource.Stop(activity, failure);
+            _logger.LogDebug("Finished processing {EventName} on Operation Id {OperationId}.", eventName, operationId);
+        }
     }
 
     private async Task HandleMessage(string requestId, string eventName, string content)
@@ -119,13 +124,13 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
             var parsedEvent = (IEvent) JsonConvert.DeserializeObject(content, eventType);
             wrapper = _eventSubscriptionFactory.CreateEventBusSubscription(scope.ServiceProvider, eventName);
 
-            await wrapper.HandleEventAsync(parsedEvent, requestId);
+            await wrapper.HandleEventAsync(parsedEvent, requestId).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             _logger.LogError(
                 "Error executing event handler '{Handler}' for message '{Content}': {ExceptionType}:{ExceptionMessage}.\r\nStackTrace:\r\n{LibEventBusMessageSubscriptionStackTrace}",
-                wrapper.SubscriptionType.Name,
+                wrapper?.SubscriptionType.Name,
                 content,
                 ex.GetType(),
                 ex.Message,
@@ -137,13 +142,12 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
     public override void Dispose()
     {
         _logger.LogInformation("InstrumentedRabbitMqDotNetClient is disposing...");
-        _consumer.Received -= ReceivedEventHandler;
-        _consumer.Shutdown -= OnConsumerShutdown;
-        _consumer.Registered -= OnConsumerRegistered;
-        _consumer.Unregistered -= OnConsumerUnregistered;
-        _consumer.ConsumerCancelled -= OnConsumerConsumerCancelled;
+        if (_consumer is not null)
+        {
+            _consumer.ReceivedAsync -= ReceivedEventHandlerAsync;
+        }
 
-        _subscribingChannel.Channel.Close();
+        _subscribingChannel.Channel?.Dispose();
 
         _logger.LogInformation("InstrumentedRabbitMqDotNetClient is disposed.");
         base.Dispose();

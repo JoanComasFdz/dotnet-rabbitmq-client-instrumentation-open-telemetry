@@ -4,14 +4,14 @@ namespace InstrumentedRabbitMqDotNetClient.Subscribing;
 
 internal interface ISubscribingChannel
 {
-    public IModel Channel { get; }
+    public IChannel Channel { get; }
 }
 
 internal class SubscribingChannel : ISubscribingChannel
 {
-    private IModel _channel;
+    private IChannel _channel;
 
-    public IModel Channel => _channel;
+    public IChannel Channel => _channel;
 
-    public void SetChannel(IModel channel) => _channel = channel;
+    public void SetChannel(IChannel channel) => _channel = channel;
 }

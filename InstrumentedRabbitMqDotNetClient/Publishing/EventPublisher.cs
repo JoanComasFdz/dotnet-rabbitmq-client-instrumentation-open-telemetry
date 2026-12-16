@@ -1,5 +1,7 @@
-﻿using System.Collections.Generic;
+﻿using System;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using InstrumentedRabbitMqDotNetClient.Connection;
 using InstrumentedRabbitMqDotNetClient.Contracts;
 using InstrumentedRabbitMqDotNetClient.Instrumentation;
@@ -14,7 +16,6 @@ namespace InstrumentedRabbitMqDotNetClient.Publishing
         private readonly RabbitMQConfiguration _configuration;
         private readonly IPublishingChannel _publishingChannel;
         private readonly ILogger<EventPublisher> _logger;
-        private readonly IBasicProperties _basicProperties;
         private readonly IRabbitMQDiagnosticSource _rabbitMQDiagnosticSource;
 
         public EventPublisher(
@@ -27,16 +28,21 @@ namespace InstrumentedRabbitMqDotNetClient.Publishing
             _publishingChannel = channelProvider;
             _rabbitMQDiagnosticSource = rabbitMQDiagnosticSource;
             _logger = loggerFactory.CreateLogger<EventPublisher>();
-
-            _basicProperties = _publishingChannel.Channel.CreateBasicProperties();
-            _basicProperties.Headers = new Dictionary<string, object>();
         }
 
-        public void Publish(IEvent theEvent)
+        public Task PublishAsync(IEvent theEvent, CancellationToken cancellationToken = default)
         {
+            ArgumentNullException.ThrowIfNull(theEvent);
+
             var payload = GetPayload(theEvent);
 
-            PublishEvent(theEvent, payload);
+            return PublishEventAsync(theEvent, payload, cancellationToken);
+        }
+
+        [Obsolete("RabbitMQ.Client is fully asynchronous since version 7. Use PublishAsync instead.")]
+        public void Publish(IEvent theEvent)
+        {
+            PublishAsync(theEvent).GetAwaiter().GetResult();
         }
 
         private static string GetPayload(IEvent theEvent)
@@ -48,20 +54,25 @@ namespace InstrumentedRabbitMqDotNetClient.Publishing
             return payload;
         }
 
-        private void PublishEvent(IEvent theEvent, string payload)
+        private async Task PublishEventAsync(IEvent theEvent, string payload, CancellationToken cancellationToken)
         {
-            var activity = _rabbitMQDiagnosticSource.StartSend(_basicProperties, theEvent.EventName, payload);
+            // A new instance per message, so headers (trace context) of a previous publish never leak into the next one.
+            var basicProperties = new BasicProperties();
+            var activity = _rabbitMQDiagnosticSource.StartSend(basicProperties, theEvent.EventName, payload);
             var failure = false;
 
             try
             {
-                _publishingChannel
+                await _publishingChannel
                     .Channel
-                    .BasicPublish(
+                    .BasicPublishAsync(
                         _configuration.Exchange,
                         theEvent.EventName,
-                        _basicProperties,
-                        Encoding.UTF8.GetBytes(payload));
+                        mandatory: false,
+                        basicProperties: basicProperties,
+                        body: Encoding.UTF8.GetBytes(payload),
+                        cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
 
                 _logger.LogDebug(
                     "Published event {@PublishedEvent} to exchange {ExchangeName} with RootActivityId {RootActivityId}, ActivityId {ActivityId}, ActivityParentId {ActivityParentId}.",
@@ -71,7 +82,7 @@ namespace InstrumentedRabbitMqDotNetClient.Publishing
                     activity.Id,
                     activity.ParentId);
             }
-            catch (System.Exception ex)
+            catch (Exception ex)
             {
                 _logger.LogError("Error when publishing event {eventName} with payload {eventPayload}: {@exception}", theEvent.EventName, payload, ex);
                 failure = true;

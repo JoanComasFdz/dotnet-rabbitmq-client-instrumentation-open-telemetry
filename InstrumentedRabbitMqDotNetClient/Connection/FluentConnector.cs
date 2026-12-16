@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
 
@@ -66,7 +67,7 @@ namespace InstrumentedRabbitMqDotNetClient.Connection
             _interval = interval;
         }
 
-        public IConnection Connect()
+        public async Task<IConnection> ConnectAsync(CancellationToken cancellationToken = default)
         {
             IConnection result = null;
             Exception connectionException;
@@ -75,9 +76,9 @@ namespace InstrumentedRabbitMqDotNetClient.Connection
                 connectionException = null;
                 try
                 {
-                    result = _connectionFactory.CreateConnection();
+                    result = await _connectionFactory.CreateConnectionAsync(cancellationToken).ConfigureAwait(false);
                 }
-                catch (Exception e)
+                catch (Exception e) when (e is not OperationCanceledException)
                 {
                     _logger.LogInformation(
                         "Connection to event bus failed, trying again in {intervalInSeconds} seconds until {untilInLongTimeString}... Error is: {ConnectionError}",
@@ -86,7 +87,7 @@ namespace InstrumentedRabbitMqDotNetClient.Connection
                         e.Message);
                     connectionException = e;
 
-                    Thread.Sleep(_interval);
+                    await Task.Delay(_interval, cancellationToken).ConfigureAwait(false);
                 }
 
             } while (connectionException != null && _until > DateTime.UtcNow);
