@@ -23,4 +23,4 @@
 - `AddRabbitMQ(queueName)` reads `RABBITMQ_HOST`, `RABBITMQ_EXCHANGE`, `RABBITMQ_USER` and `RABBITMQ_PASSWORD` from environment variables, not configuration, and throws at startup if one is missing. The TestApplication gets them from `Properties/launchSettings.json`.
 - Subscriptions (`IEventSubscription<TEvent>`) are found by reflection in the entry assembly only: handlers in other assemblies are never registered, and the app can't be hosted inside a test process.
 - An event type needs a public parameterless constructor: the subscription factory instantiates it to read `EventName`, the routing key.
-- A message is acknowledged even when its handler throws: there is no retry or dead-lettering.
+- A message whose handler throws is rejected into `<queue>.dead-letter`, not retried. An app's queue declared by an earlier version (auto-delete, no dead-letter) must be deleted once before the app starts.

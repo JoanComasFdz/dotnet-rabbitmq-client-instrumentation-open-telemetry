@@ -1,4 +1,4 @@
-using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Vocabulary;
+﻿using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Vocabulary;
 using JoanComasFdz.AssertingThat;
 
 namespace InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Tracing;
@@ -36,6 +36,18 @@ public static class TraceSnapshotAssertions
         Assert.True(
             trace.Spans.All(span => !span.Failed),
             $"The trace shows failed spans:{trace.ToShownText()}{Environment.NewLine}but none was expected to fail.");
+        return assertingThat;
+    }
+
+    /// <summary>Exactly these spans failed: no other span of the trace did.</summary>
+    public static AssertingThat<TraceSnapshot> HasOnlyFailed(this AssertingThat<TraceSnapshot> assertingThat, params Span[] failed)
+    {
+        var trace = assertingThat.InstanceToAssert;
+        var expected = string.Join(", ", failed.Select(span => span.ToShownText()));
+        var actuallyFailed = trace.Spans.Where(span => span.Failed).Select(span => span.What).ToList();
+        Assert.True(
+            actuallyFailed.Count == failed.Length && failed.All(actuallyFailed.Contains),
+            $"The trace shows:{trace.ToShownText()}{Environment.NewLine}but only {expected} was expected to fail.");
         return assertingThat;
     }
 

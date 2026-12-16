@@ -103,6 +103,22 @@ public class MyEventSubscription : IEventSubscription<MyEvent>
 }
 ```
 
+### When a handler fails
+A message whose `HandleEventAsync` throws is not retried and not lost: it is rejected into the queue's dead-letter
+queue, `<queue name>.dead-letter` (a fanout exchange and a durable queue of that name, declared at startup). Inspect or
+re-publish it from RabbitMQ's management UI.
+
+The queue is durable and not auto-deleted, and messages are published persistent: events published while your app is
+stopped or restarting wait in its queue.
+
+### Upgrading from 5.x
+5.x declared the queue as auto-deleted and without a dead-letter exchange. RabbitMQ refuses to declare an existing
+queue with other settings (`PRECONDITION_FAILED`), so delete your app's queue once, with your app stopped, before
+starting it with 6.0:
+```bash
+docker exec rabbitmq rabbitmqctl delete_queue <queue name>
+```
+
 ## Instrumentation
 The aporoach is based on my  repo [dotnet-rabbitmq-client-instrumentation-app-insights](https://github.com/JoanComasFdz/dotnet-rabbitmq-client-instrumentation-app-insights), where App Insights has been removed and Open Telemtry has been added.
 
