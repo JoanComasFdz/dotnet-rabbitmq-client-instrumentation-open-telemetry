@@ -51,6 +51,16 @@ public static class TraceSnapshotAssertions
         return assertingThat;
     }
 
+    /// <summary>No span records a message body: an event's content stays out of the trace.</summary>
+    public static AssertingThat<TraceSnapshot> RecordsNoMessageBodies(this AssertingThat<TraceSnapshot> assertingThat)
+    {
+        var trace = assertingThat.InstanceToAssert;
+        Assert.True(
+            trace.Spans.All(span => !span.RecordsAMessageBody),
+            $"The trace shows spans that record a message body:{trace.ToShownText()}{Environment.NewLine}but none was expected to.");
+        return assertingThat;
+    }
+
     private static bool IsTheChain(TraceSnapshot trace, IReadOnlyList<Span> chain)
     {
         if (trace.Spans.Count != chain.Count)

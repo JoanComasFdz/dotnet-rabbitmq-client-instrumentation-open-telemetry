@@ -1,4 +1,4 @@
-using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Vocabulary;
+﻿using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Vocabulary;
 
 namespace InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Tracing;
 
@@ -37,9 +37,12 @@ public sealed record TraceSnapshot(IReadOnlyList<SpanSnapshot> Spans)
     }
 }
 
-/// <summary>One span: what it records, the service that recorded it, and whether it failed.</summary>
-public sealed record SpanSnapshot(string Id, string? ParentId, Span What, Service Service, bool Failed)
+/// <summary>
+/// One span: what it records, the service that recorded it, whether it failed, and whether one of its tags holds a
+/// message body (the events travel as JSON objects).
+/// </summary>
+public sealed record SpanSnapshot(string Id, string? ParentId, Span What, Service Service, bool Failed, bool RecordsAMessageBody)
 {
     public string ToShownText() =>
-        $"{What.ToShownText()} ({Service.ToShownText()}){(Failed ? ", failed" : string.Empty)}";
+        $"{What.ToShownText()} ({Service.ToShownText()}){(Failed ? ", failed" : string.Empty)}{(RecordsAMessageBody ? ", records a message body" : string.Empty)}";
 }

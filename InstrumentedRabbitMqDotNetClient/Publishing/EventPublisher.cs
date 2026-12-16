@@ -59,7 +59,7 @@ namespace InstrumentedRabbitMqDotNetClient.Publishing
             // A new instance per message, so headers (trace context) of a previous publish never leak into the next one.
             // Persistent: a message waiting in a durable queue survives a restart of RabbitMQ.
             var basicProperties = new BasicProperties { Persistent = true };
-            var activity = _rabbitMQDiagnosticSource.StartSend(basicProperties, theEvent.EventName, payload);
+            var activity = _rabbitMQDiagnosticSource.StartSend(basicProperties, theEvent.EventName);
             var failure = false;
 
             try
