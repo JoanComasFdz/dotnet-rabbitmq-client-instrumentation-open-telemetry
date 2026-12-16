@@ -1,4 +1,6 @@
-﻿using System;
+﻿using System.Diagnostics.CodeAnalysis;
+using InstrumentedRabbitMqDotNetClient.Logging;
+using System;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -13,7 +15,7 @@ using RabbitMQ.Client.Events;
 
 namespace InstrumentedRabbitMqDotNetClient.Subscribing;
 
-internal class RabbitMQSubscriberHostedService : BackgroundService
+internal sealed class RabbitMQSubscriberHostedService : BackgroundService
 {
     private readonly RabbitMQConfiguration _configuration;
     private readonly ILogger _logger;
@@ -22,7 +24,7 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
     private readonly ISubscribingChannel _subscribingChannel;
     private readonly IRabbitMQDiagnosticSource _rabbitMQDiagnosticSource;
 
-    private AsyncEventingBasicConsumer _consumer;
+    private AsyncEventingBasicConsumer? _consumer;
 
     public RabbitMQSubscriberHostedService(
         RabbitMQConfiguration configuration,
@@ -51,7 +53,7 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
 
     private async Task ConfigureConsumerAsync(CancellationToken cancellationToken)
     {
-        _logger.LogDebug("Configuring consumer...");
+        _logger.ConfiguringConsumer();
 
         _consumer = new AsyncEventingBasicConsumer(_subscribingChannel.Channel);
         _consumer.ReceivedAsync += ReceivedEventHandlerAsync;
@@ -60,25 +62,23 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
             .BasicConsumeAsync(_configuration.QueueName, autoAck: false, consumer: _consumer, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
 
-        _logger.LogDebug("Consumer configured queue '{QueueName}'.", _configuration.QueueName);
+        _logger.ConsumerConfigured(_configuration.QueueName);
     }
 
     private async Task AddSubscriptionsAsync(CancellationToken cancellationToken)
     {
         foreach (var eventName in _eventSubscriptionFactory.EventNames)
         {
-            _logger.LogDebug("Binding queue '{QueueName}' on exchange '{Exchange}' to event '{EventName}'...",
-                _configuration.QueueName,
-                _configuration.Exchange,
-                eventName);
+            _logger.BindingQueue(_configuration.QueueName, _configuration.Exchange, eventName);
             await _subscribingChannel.Channel
                 .QueueBindAsync(queue: _configuration.QueueName, exchange: _configuration.Exchange, routingKey: eventName, cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
         }
 
-        _logger.LogInformation("All event subscriptions bound!");
+        _logger.AllSubscriptionsBound();
     }
 
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Whatever a handler throws, its message goes to the dead-letter queue; HandleMessage logs it.")]
     private async Task ReceivedEventHandlerAsync(object sender, BasicDeliverEventArgs ea)
     {
         var eventName = ea.RoutingKey;
@@ -91,11 +91,9 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
         var operationId = activity.TraceId.ToString();
         // The body is only valid during this handler, so it is decoded right away.
         var message = Encoding.UTF8.GetString(ea.Body.Span);
-        Exception error = null;
+        Exception? error = null;
 
-        _logger.LogDebug("Received {EventName} with Operation Id {RequestId}. Processing...",
-            eventName,
-            operationId);
+        _logger.Received(eventName, operationId);
 
         try
         {
@@ -123,46 +121,45 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
             }
 
             _rabbitMQDiagnosticSource.Stop(activity, error);
-            _logger.LogDebug("Finished processing {EventName} on Operation Id {OperationId}.", eventName, operationId);
+            _logger.FinishedProcessing(eventName, operationId);
         }
     }
 
     private async Task HandleMessage(string requestId, string eventName, string content)
     {
         using var scope = _serviceProvider.CreateScope();
-        using var loggerSCope = _logger.BeginScope("{@RequestId}", requestId);
-        EventSubscriptionWrapper wrapper = default;
+        using var requestScope = _logger.BeginRequestScope(requestId);
+        EventSubscriptionWrapper? wrapper = null;
         try
         {
             var eventType = _eventSubscriptionFactory.GetEventType(eventName);
-            var parsedEvent = (IEvent) JsonConvert.DeserializeObject(content, eventType);
+            var parsedEvent = (IEvent?)JsonConvert.DeserializeObject(content, eventType)
+                ?? throw new InvalidOperationException($"The message for {eventName} holds no event.");
             wrapper = _eventSubscriptionFactory.CreateEventBusSubscription(scope.ServiceProvider, eventName);
 
             await wrapper.HandleEventAsync(parsedEvent, requestId).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            // Never the message's content: an event can be personal or secret, and logs are kept and shown widely.
-            _logger.LogError(
-                ex,
-                "Error executing event handler '{Handler}' for event {EventName}; the message goes to the dead-letter queue.",
-                wrapper?.SubscriptionType.Name,
-                eventName);
+            _logger.HandlerFailed(ex, wrapper?.SubscriptionType.Name, eventName);
             throw;
         }
     }
 
     public override void Dispose()
     {
-        _logger.LogInformation("InstrumentedRabbitMqDotNetClient is disposing...");
+        _logger.Disposing();
         if (_consumer is not null)
         {
             _consumer.ReceivedAsync -= ReceivedEventHandlerAsync;
         }
 
-        _subscribingChannel.Channel?.Dispose();
+        if (_subscribingChannel.HasChannel)
+        {
+            _subscribingChannel.Channel.Dispose();
+        }
 
-        _logger.LogInformation("InstrumentedRabbitMqDotNetClient is disposed.");
+        _logger.Disposed();
         base.Dispose();
     }
 }

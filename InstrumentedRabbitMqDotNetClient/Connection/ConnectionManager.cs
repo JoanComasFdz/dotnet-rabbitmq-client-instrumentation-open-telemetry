@@ -1,3 +1,4 @@
+﻿using InstrumentedRabbitMqDotNetClient.Logging;
 using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
 using System;
@@ -6,12 +7,12 @@ using System.Threading.Tasks;
 
 namespace InstrumentedRabbitMqDotNetClient.Connection;
 
-internal class ConnectionManager : IConnectionManager, IAsyncDisposable, IDisposable
+internal sealed class ConnectionManager : IConnectionManager, IAsyncDisposable, IDisposable
 {
     private readonly ILogger<ConnectionManager> _logger;
     private readonly IFluentConnector _fluentConnector;
     private readonly SemaphoreSlim _lock = new(1, 1);
-    private IConnection _connection;
+    private IConnection? _connection;
 
     public ConnectionManager(ILogger<ConnectionManager> logger, IFluentConnector fluentConnector)
     {
@@ -21,17 +22,12 @@ internal class ConnectionManager : IConnectionManager, IAsyncDisposable, IDispos
 
     public async Task<IConnection> GetConnectionAsync(CancellationToken cancellationToken = default)
     {
-        if (_connection is not null)
-        {
-            return _connection;
-        }
-
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (_connection is null)
             {
-                _logger.LogDebug("Connecting to RabbitMQ...");
+                _logger.ConnectingToRabbitMq();
 
                 _connection = await _fluentConnector
                     .TryFor(TimeSpan.FromMinutes(3))
@@ -39,7 +35,7 @@ internal class ConnectionManager : IConnectionManager, IAsyncDisposable, IDispos
                     .ConnectAsync(cancellationToken)
                     .ConfigureAwait(false);
 
-                _logger.LogInformation("Connected to RabbitQM at '{Host}'.", _connection.Endpoint.HostName);
+                _logger.ConnectedToRabbitMq(_connection.Endpoint.HostName);
             }
 
             return _connection;

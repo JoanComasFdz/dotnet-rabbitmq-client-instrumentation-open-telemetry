@@ -1,24 +1,20 @@
-﻿using System;
-
-namespace InstrumentedRabbitMqDotNetClient
+﻿namespace InstrumentedRabbitMqDotNetClient
 {
-    internal class RabbitMQConfiguration
+    internal sealed class RabbitMQConfiguration
     {
-        public string Host { get; set; }
+        public required string Host { get; init; }
 
-        public string User { get; set; }
+        public required string User { get; init; }
 
-        public string Password { get; set; }
+        public required string Password { get; init; }
 
-        public string Exchange { get; set; }
+        public required string Exchange { get; init; }
 
-        public string QueueName { get; set; }
+        public required string QueueName { get; init; }
 
         /// <summary>
         /// The exchange and the queue (both have this name) that receive a message whose handler failed.
         /// </summary>
         public string DeadLetterName => $"{QueueName}.dead-letter";
-
-        public Uri Uri => new Uri($"amqp://{Host}");
     }
 }

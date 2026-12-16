@@ -7,9 +7,11 @@
     <Authors>JoanComas Team</Authors>
     <Company></Company>
     <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
     <PackageReleaseNotes>.NET 11 and RabbitMQ.Client 7. IEventPublisher.Publish is replaced by PublishAsync. See the README, "Upgrading from 5.x".</PackageReleaseNotes>
     <AnalysisMode>AllEnabledByDefault</AnalysisMode>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageVersion>6.0.0</PackageVersion>
   </PropertyGroup>

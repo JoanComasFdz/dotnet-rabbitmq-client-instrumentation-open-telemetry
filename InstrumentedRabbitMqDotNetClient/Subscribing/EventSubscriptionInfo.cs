@@ -2,9 +2,9 @@
 
 namespace InstrumentedRabbitMqDotNetClient.Subscribing;
 
-internal record EventSubscriptionInfo
+internal sealed record EventSubscriptionInfo
 {
-    public Type EventSubscriptionType { get; init; }
+    public required Type EventSubscriptionType { get; init; }
 
-    public Type EventType { get; init; }
+    public required Type EventType { get; init; }
 }

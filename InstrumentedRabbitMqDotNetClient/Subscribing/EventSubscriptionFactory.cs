@@ -1,12 +1,14 @@
-﻿using System;
+﻿using InstrumentedRabbitMqDotNetClient.Logging;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using InstrumentedRabbitMqDotNetClient.Contracts;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace InstrumentedRabbitMqDotNetClient.Subscribing;
 
-internal class EventSubscriptionFactory : IEventSubscriptionFactory
+internal sealed class EventSubscriptionFactory : IEventSubscriptionFactory
 {
     private readonly Dictionary<string, EventSubscriptionInfo> _subscriptionTypesByEventName;
     private readonly ILogger<EventSubscriptionFactory> _logger;
@@ -26,12 +28,26 @@ internal class EventSubscriptionFactory : IEventSubscriptionFactory
     {
         foreach (var subscriptionType in typesToRegister)
         {
-            var eventSubscriptionInterfaceType = subscriptionType.GetInterface(typeof(IEventSubscription<>).Name);
+            var eventSubscriptionInterfaceType = subscriptionType.GetInterface(typeof(IEventSubscription<>).Name)
+                ?? throw new InvalidOperationException($"{subscriptionType.Name} doesn't implement {typeof(IEventSubscription<>).Name}.");
             var eventType = eventSubscriptionInterfaceType.GetGenericArguments().First();
-            var instance = Activator.CreateInstance(eventType);
-            var eventName = (string)eventType.GetProperty("EventName").GetValue(instance);
+            var eventName = CreateEvent(eventType).EventName;
 
             _subscriptionTypesByEventName.Add(eventName, new EventSubscriptionInfo {EventSubscriptionType = subscriptionType, EventType = eventType});
+        }
+    }
+
+    /// <summary>An instance of the event type, to read its name: the routing key it is bound with.</summary>
+    private static IEvent CreateEvent(Type eventType)
+    {
+        try
+        {
+            return (IEvent)Activator.CreateInstance(eventType)!;
+        }
+        catch (MissingMethodException e)
+        {
+            throw new InvalidOperationException(
+                $"The event {eventType.Name} needs a public parameterless constructor: it is created to read its {nameof(IEvent.EventName)}.", e);
         }
     }
 
@@ -40,13 +56,13 @@ internal class EventSubscriptionFactory : IEventSubscriptionFactory
         try
         {
             var subscriptionInfo = _subscriptionTypesByEventName[eventName];
-            var subscriptionInstance = serviceProvider.GetService(subscriptionInfo.EventSubscriptionType);
+            var subscriptionInstance = serviceProvider.GetRequiredService(subscriptionInfo.EventSubscriptionType);
 
             return new EventSubscriptionWrapper(subscriptionInfo.EventSubscriptionType, subscriptionInstance);
         }
         catch (Exception)
         {
-            _logger.LogCritical("Unable to instantiate an event subscription for event {eventName}. Check if there is a type being injected in the constructor which is not properly registered in the Startup.ConfigureServices() method.", eventName);
+            _logger.SubscriptionNotCreated(eventName);
             throw;
         }
     }

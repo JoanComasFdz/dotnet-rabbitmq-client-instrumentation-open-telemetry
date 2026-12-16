@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -68,7 +68,7 @@ namespace InstrumentedRabbitMqDotNetClient.Instrumentation
             return activity;
         }
 
-        public void Stop(Activity activity, Exception error = null)
+        public void Stop(Activity activity, Exception? error = null)
         {
             if (activity == NoActivity)
             {
@@ -109,7 +109,7 @@ namespace InstrumentedRabbitMqDotNetClient.Instrumentation
         /// part only when not empty, the queue only when it isn't the routing key, and <c>amq.default</c> when nothing is
         /// left (the default exchange, no routing key).
         /// </summary>
-        private static string DestinationName(string exchange, string routingKey, string queue = null)
+        private static string DestinationName(string exchange, string routingKey, string? queue = null)
         {
             var parts = new[] { exchange, routingKey, queue == routingKey ? null : queue }
                 .Where(part => !string.IsNullOrEmpty(part))
@@ -119,7 +119,7 @@ namespace InstrumentedRabbitMqDotNetClient.Instrumentation
 
         private static void InjectContextIntoHeader(IBasicProperties props, string key, string value)
         {
-            props.Headers ??= new Dictionary<string, object>();
+            props.Headers ??= new Dictionary<string, object?>();
             props.Headers[key] = value;
         }
 
