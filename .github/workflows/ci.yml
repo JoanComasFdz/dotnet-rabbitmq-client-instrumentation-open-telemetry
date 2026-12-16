@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Read-only token: the workflow only builds and tests.
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR cancels the run still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      # The end-to-end tests pull RabbitMQ, Jaeger and Testcontainers' Ryuk from Docker Hub; take them from Google's
+      # mirror of it instead, so Docker Hub's anonymous pull limit never fails a run.
+      TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX: mirror.gcr.io
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up .NET (the SDK in global.json)
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore InstrumentedRabbitMqDotNetClient.sln
+
+      - name: Build
+        run: dotnet build InstrumentedRabbitMqDotNetClient.sln --configuration Release --no-restore
+
+      # Starts RabbitMQ, Jaeger and the TestApplication in containers: the runner has Docker.
+      - name: Test
+        run: >
+          dotnet test --project tests/InstrumentedRabbitMqDotNetClient.E2E
+          --configuration Release --no-build
+          --report-xunit-trx --results-directory TestResults
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: TestResults/
+          if-no-files-found: warn
+
+      - name: Upload NuGet package
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuget-package
+          path: InstrumentedRabbitMqDotNetClient/bin/Release/*.nupkg
+          if-no-files-found: error

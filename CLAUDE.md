@@ -28,6 +28,8 @@ Run the end-to-end tests (needs Docker; starts RabbitMQ, Jaeger and the TestAppl
 ```bash
 dotnet test --project tests/InstrumentedRabbitMqDotNetClient.E2E
 ```
+CI (`.github/workflows/ci.yml`, job "Build and test") restores, builds in Release, runs these tests and uploads the
+test results and the NuGet package, on every pull request and push to `main`. `global.json` pins the SDK it installs.
 Set `TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX=mirror.gcr.io` when Docker Hub rate-limits pulls. `global.json` opts
 `dotnet test` into Microsoft.Testing.Platform (xunit v3). Writing a scenario follows the binding
 `tests/InstrumentedRabbitMqDotNetClient.E2E/E2E-TEST-CODE-RULES.md`.
