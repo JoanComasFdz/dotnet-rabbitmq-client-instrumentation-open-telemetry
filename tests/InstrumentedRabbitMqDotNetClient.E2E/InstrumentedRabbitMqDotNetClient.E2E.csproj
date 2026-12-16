@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>InstrumentedRabbitMqDotNetClient.E2E</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Dunet" Version="1.16.2" />
+    <PackageReference Include="JoanComasFdz.AssertingThat" Version="1.0.0" />
+    <PackageReference Include="Testcontainers" Version="4.17.0" />
+    <PackageReference Include="Testcontainers.RabbitMq" Version="4.17.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The scenarios' own source, read by ScenarioShapeTests. -->
+    <EmbeddedResource Include="Scenarios\**\*.cs" LogicalName="Scenarios/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!--
+    The TestApplication runs in a container (mcr.microsoft.com/dotnet/aspnet) from its build output, copied next to the
+    tests in TestApplication/. It is referenced only to be built first: it is never loaded into the test process.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\InstrumentedRabbitMqDotNetClient.TestApplication\InstrumentedRabbitMqDotNetClient.TestApplication.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <Target Name="CopyTestApplication" AfterTargets="Build">
+    <MSBuild Projects="..\..\InstrumentedRabbitMqDotNetClient.TestApplication\InstrumentedRabbitMqDotNetClient.TestApplication.csproj"
+             Targets="GetTargetPath">
+      <Output TaskParameter="TargetOutputs" ItemName="TestApplicationTargetPath" />
+    </MSBuild>
+    <ItemGroup>
+      <TestApplicationFile Include="%(TestApplicationTargetPath.RootDir)%(TestApplicationTargetPath.Directory)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(TestApplicationFile)"
+          DestinationFiles="@(TestApplicationFile->'$(OutDir)TestApplication\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>
