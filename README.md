@@ -1,5 +1,7 @@
 # dotnet-rabbitmq-client-instrumentation-app-insights
-A RabbitMQ client for ASP .NET Core 7 with Open Telemetry instrumentation so that events are properly traced and compatible with any distributed tracing system.
+
+[![CI](https://github.com/JoanComasFdz/dotnet-rabbitmq-client-instrumentation-open-telemetry/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JoanComasFdz/dotnet-rabbitmq-client-instrumentation-open-telemetry/actions/workflows/ci.yml)
+A RabbitMQ client for ASP.NET Core 11 with Open Telemetry instrumentation so that events are properly traced and compatible with any distributed tracing system.
 
 ![Instrumented RabbitMQ in Jaeger](https://i.imgur.com/7TyJBVR.png)
 
@@ -132,6 +134,8 @@ If Docker Hub limits your pulls, take its images from a mirror:
 ```bash
 TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX=mirror.gcr.io dotnet test --project tests/InstrumentedRabbitMqDotNetClient.E2E
 ```
+
+The [CI workflow](.github/workflows/ci.yml) builds the solution and runs them on every pull request and every push to `main`.
 
 How to write one: [E2E-TEST-CODE-RULES.md](tests/InstrumentedRabbitMqDotNetClient.E2E/E2E-TEST-CODE-RULES.md).
 
