@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-A RabbitMQ client library for ASP.NET Core 8 with OpenTelemetry instrumentation for distributed tracing. This library wraps RabbitMQ.Client and provides automatic activity/span creation that propagates trace context through message headers, enabling end-to-end tracing in distributed systems (compatible with Jaeger, Zipkin, etc.).
+A RabbitMQ client library for ASP.NET Core 11 with OpenTelemetry instrumentation for distributed tracing. This library wraps RabbitMQ.Client and provides automatic activity/span creation that propagates trace context through message headers, enabling end-to-end tracing in distributed systems (compatible with Jaeger, Zipkin, etc.).
 
 ## Build and Test Commands
 
