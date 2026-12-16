@@ -117,6 +117,24 @@ The `EventPublisher` uses it to start the activity.
 
 The `RabbitMQSubscriberHostedService` uses it to start processing the event and to to signal that the event processing has finished.
 
+## End-to-end tests
+`tests/InstrumentedRabbitMqDotNetClient.E2E` plays scenarios against every component, each in its own container
+([Testcontainers](https://dotnet.testcontainers.org/)): RabbitMQ, Jaeger, and the TestApplication built with this
+library. A scenario calls the TestApplication's API with its own trace, and checks in Jaeger that the trace went through
+RabbitMQ and back: the request, each event sent, and each event processed, every span the child of the one before it.
+
+Run them (Docker needed; without it the scenarios are skipped):
+```bash
+dotnet test --project tests/InstrumentedRabbitMqDotNetClient.E2E
+```
+
+If Docker Hub limits your pulls, take its images from a mirror:
+```bash
+TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX=mirror.gcr.io dotnet test --project tests/InstrumentedRabbitMqDotNetClient.E2E
+```
+
+How to write one: [E2E-TEST-CODE-RULES.md](tests/InstrumentedRabbitMqDotNetClient.E2E/E2E-TEST-CODE-RULES.md).
+
 ## Further work
 Looks like MassTransit is using a different approach, so its worth exploring:
 - https://masstransit-project.com/advanced/monitoring/diagnostic-source.html
@@ -127,6 +145,7 @@ Looks like MassTransit is using a different approach, so its worth exploring:
 - [x] Upgrade to .NET8.
 - [x] Upgrade to .NET 11.
 - [x] Upgrade to RabbitMQ.Client 7 (fully async API, `IEventPublisher.PublishAsync`).
+- [x] End-to-end tests with Testcontainers.
 - [x] Reuse same connection in both publishing and subscribing.
 - [ ] Rename to `JoanComasFdz.RabbitMQ`.
 - [ ] Allow publishing to different exchanges.

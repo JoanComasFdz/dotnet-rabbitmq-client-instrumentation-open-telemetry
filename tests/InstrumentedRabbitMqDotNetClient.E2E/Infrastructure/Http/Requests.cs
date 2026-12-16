@@ -1,0 +1,28 @@
+namespace InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Http;
+
+/// <summary>
+/// The only way to the network for an endpoint class: one HTTP client per scenario, whose every request carries the
+/// scenario's trace in its <c>traceparent</c> header.
+/// </summary>
+public sealed class Requests : IDisposable
+{
+    private readonly HttpClient _client;
+
+    internal Requests(Uri baseAddress, TraceContext trace)
+    {
+        _client = new HttpClient { BaseAddress = baseAddress, Timeout = TimeSpan.FromSeconds(30) };
+        _client.DefaultRequestHeaders.Add("traceparent", trace.ToTraceparent());
+    }
+
+    internal async Task<Response> GetAsync(string path)
+    {
+        using var response = await _client.GetAsync(path, TestContext.Current.CancellationToken);
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        return new Response(response.StatusCode, body);
+    }
+
+    public void Dispose() => _client.Dispose();
+}
+
+/// <summary>What an endpoint answered.</summary>
+internal sealed record Response(System.Net.HttpStatusCode StatusCode, string Body);
