@@ -1,43 +1,48 @@
-﻿using System.Diagnostics;
+using System;
+using System.Diagnostics;
 using RabbitMQ.Client;
 
 namespace InstrumentedRabbitMqDotNetClient.Instrumentation
 {
     /// <summary>
     /// <para>
-    /// Adds methods to create instrumentation events so that other frameworks can act on the actions here performed.
+    /// Creates the spans (activities) of publishing and processing a message, named and tagged by OpenTelemetry's
+    /// semantic conventions for RabbitMQ, and carries the trace context in the message's headers.
     /// </para>
     /// </summary>
     internal interface IRabbitMQDiagnosticSource
     {
         /// <summary>
-        /// Creates an Start activity and tells a diagnostic listener to start it. It never records the message's body:
-        /// an event's content can be personal or secret, and traces are kept and shown widely.
+        /// Starts the producer span of publishing a message, and injects its trace context into the message's headers.
+        /// It never records the message's body: an event's content can be personal or secret, and traces are kept and
+        /// shown widely.
         /// </summary>
-        /// <param name="props">The basic properties instance coming from the RabbitMQ connection.</param>
-        /// <param name="eventName">The name (or routingKey) of the event being published.</param>
-        /// <returns>The activity already started.</returns>
-        Activity StartSend(IBasicProperties props, string eventName);
+        /// <param name="props">The properties of the message being published; its headers receive the trace context.</param>
+        /// <param name="exchange">The exchange the message is published to.</param>
+        /// <param name="routingKey">The message's routing key: the event's name.</param>
+        /// <returns>The span, already started.</returns>
+        Activity StartSend(IBasicProperties props, string exchange, string routingKey);
 
         /// <summary>
-        /// Creates a Process activity and tells the diagnostic listener to start it.
+        /// Starts the consumer span of processing a message, as a child of the span that published it (read from the
+        /// message's headers).
         /// </summary>
-        /// <param name="props">The basic properties instance coming from the RabbitMQ connection.</param>
-        /// <param name="eventName">The name (or routingKey) of the event being processed.</param>
-        /// <returns></returns>
-        Activity StartProcess(IReadOnlyBasicProperties props, string eventName);
+        /// <param name="props">The properties of the message received.</param>
+        /// <param name="exchange">The exchange the message was published to.</param>
+        /// <param name="routingKey">The message's routing key: the event's name.</param>
+        /// <param name="queue">The queue it was consumed from.</param>
+        /// <param name="deliveryTag">The delivery tag RabbitMQ gave it on this channel.</param>
+        /// <returns>The span, already started.</returns>
+        Activity StartProcess(IReadOnlyBasicProperties props, string exchange, string routingKey, string queue, ulong deliveryTag);
 
         /// <summary>
         /// <para>
-        /// T ells the diagnostic listener to stop an activity and disposes the activity.
-        /// </para>
-        /// <para>
-        /// Use the methods <see cref="StartSend"/> and <see cref="StartProcess"/> to create an activity. Process your actions. Then call this method
-        /// with that same activity.
+        /// Stops a span started by <see cref="StartSend"/> or <see cref="StartProcess"/>, as failed with the error's type
+        /// when there is one.
         /// </para>
         /// </summary>
-        /// <param name="activity">The activity to be stopped.</param>
-        /// <param name="failure">Indicates whether there was a failure while processing your actions.</param>
-        void Stop(Activity activity, bool failure = false);
+        /// <param name="activity">The span to stop.</param>
+        /// <param name="error">What failed, or <c>null</c> when it succeeded.</param>
+        void Stop(Activity activity, Exception error = null);
     }
 }

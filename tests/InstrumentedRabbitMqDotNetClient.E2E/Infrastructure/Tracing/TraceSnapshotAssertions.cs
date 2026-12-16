@@ -61,6 +61,66 @@ public static class TraceSnapshotAssertions
         return assertingThat;
     }
 
+    /// <summary>
+    /// Every RabbitMQ span is named and tagged by OpenTelemetry's semantic conventions for RabbitMQ (v1.46.0): named
+    /// "{operation} {destination}", <c>messaging.system.name</c> "rabbitmq", a producer's operation "send"/"publish" to
+    /// <c>{exchange}:{routing key}</c>, a consumer's "process"/"process" from <c>{exchange}:{routing key}:{queue}</c>
+    /// with its delivery tag, and the server it talks to.
+    /// </summary>
+    public static AssertingThat<TraceSnapshot> FollowsTheMessagingConventions(this AssertingThat<TraceSnapshot> assertingThat)
+    {
+        var trace = assertingThat.InstanceToAssert;
+        var problems = trace.Spans
+            .Where(span => span.Messaging is not null)
+            .SelectMany(span => ConventionProblems(span.Messaging!))
+            .ToList();
+        Assert.True(
+            problems.Count == 0,
+            $"The trace's RabbitMQ spans don't follow the messaging conventions:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+        return assertingThat;
+    }
+
+    private static IEnumerable<string> ConventionProblems(MessagingTags span)
+    {
+        var producer = span.Kind == "producer";
+        var (operationType, operationName, parts) = producer ? ("send", "publish", 2) : ("process", "process", 3);
+
+        if (span.SpanName != $"{span.OperationName} {span.DestinationName}")
+        {
+            yield return $"- \"{span.SpanName}\" isn't named \"{{operation}} {{destination}}\" (\"{span.OperationName} {span.DestinationName}\").";
+        }
+
+        foreach (var (tag, shown, expected) in new[]
+        {
+            ("messaging.system.name", span.SystemName, "rabbitmq"),
+            ("messaging.operation.type", span.OperationType, operationType),
+            ("messaging.operation.name", span.OperationName, operationName),
+        })
+        {
+            if (shown != expected)
+            {
+                yield return $"- \"{span.SpanName}\" has {tag} \"{shown}\", but \"{expected}\" was expected.";
+            }
+        }
+
+        var destination = span.DestinationName?.Split(':') ?? [];
+        if (destination.Length != parts || destination.Any(string.IsNullOrEmpty) || destination[1] != span.RoutingKey)
+        {
+            var expected = producer ? "{exchange}:{routing key}" : "{exchange}:{routing key}:{queue}";
+            yield return $"- \"{span.SpanName}\" has messaging.destination.name \"{span.DestinationName}\", but {expected} with the routing key \"{span.RoutingKey}\" was expected.";
+        }
+
+        if (!producer && !ulong.TryParse(span.DeliveryTag, out _))
+        {
+            yield return $"- \"{span.SpanName}\" has rabbitmq.message.delivery_tag \"{span.DeliveryTag}\", but a number was expected.";
+        }
+
+        if (string.IsNullOrEmpty(span.ServerAddress) || !int.TryParse(span.ServerPort, out _))
+        {
+            yield return $"- \"{span.SpanName}\" has server.address \"{span.ServerAddress}\" and server.port \"{span.ServerPort}\", but the RabbitMQ server it talks to was expected.";
+        }
+    }
+
     private static bool IsTheChain(TraceSnapshot trace, IReadOnlyList<Span> chain)
     {
         if (trace.Spans.Count != chain.Count)

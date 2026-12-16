@@ -35,6 +35,7 @@ public sealed class PublishTests : BaseE2E
                 new Span.Processed(new Event.TestEventTwo()))
             .IsAllFrom(new Service.TestApplication())
             .HasNoFailedSpans()
-            .RecordsNoMessageBodies();
+            .RecordsNoMessageBodies()
+            .FollowsTheMessagingConventions();
     }
 }

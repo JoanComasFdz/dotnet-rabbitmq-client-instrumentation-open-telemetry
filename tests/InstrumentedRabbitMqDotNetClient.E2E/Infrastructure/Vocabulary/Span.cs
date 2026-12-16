@@ -1,4 +1,4 @@
-using Dunet;
+﻿using Dunet;
 
 namespace InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Vocabulary;
 
@@ -14,9 +14,6 @@ public partial record Span
 
     partial record Unlisted(string Shown);
 
-    // The operation names the library gives its spans (RabbitMQDiagnosticSource); the event is in their MessageId tag.
-    private const string SendOperation = "RabbitMqClient.Send";
-    private const string ProcessOperation = "RabbitMqClient.Process";
 
     public string ToShownText() => Match(
         request => request.Endpoint.ToShownText(),
@@ -24,17 +21,21 @@ public partial record Span
         processed => $"process {processed.Event.ToShownText()}",
         unlisted => unlisted.Shown);
 
-    /// <summary>The span a trace shows by its operation name and, for RabbitMQ's, the event in its MessageId tag.</summary>
-    public static Span Read(string operationName, string? messageId)
+    /// <summary>
+    /// The span a trace shows: a producer span is an event sent and a consumer span an event processed, the event read
+    /// from its routing key; any other span is a request by its operation name. Whether RabbitMQ's spans are named and
+    /// tagged by OpenTelemetry's conventions is <see cref="Tracing.MessagingTags"/>'s to tell.
+    /// </summary>
+    public static Span Read(string operationName, string? kind, string? routingKey)
     {
-        if (operationName == SendOperation && messageId is not null)
+        if (kind == "producer" && routingKey is not null)
         {
-            return new Sent(Event.Read(messageId));
+            return new Sent(Event.Read(routingKey));
         }
 
-        if (operationName == ProcessOperation && messageId is not null)
+        if (kind == "consumer" && routingKey is not null)
         {
-            return new Processed(Event.Read(messageId));
+            return new Processed(Event.Read(routingKey));
         }
 
         return Endpoint.Read(operationName) is Endpoint.Unlisted

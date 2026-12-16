@@ -135,6 +135,23 @@ The `EventPublisher` uses it to start the activity.
 
 The `RabbitMQSubscriberHostedService` uses it to start processing the event and to to signal that the event processing has finished.
 
+### What the spans record
+The spans follow OpenTelemetry's [semantic conventions for RabbitMQ](https://opentelemetry.io/docs/specs/semconv/messaging/rabbitmq/) (v1.46.0):
+
+| | Publishing (producer) | Processing (consumer) |
+|---|---|---|
+| Span name | `publish {exchange}:{routing key}` | `process {exchange}:{routing key}:{queue}` |
+| `messaging.system.name` | `rabbitmq` | `rabbitmq` |
+| `messaging.operation.type` / `.name` | `send` / `publish` | `process` / `process` |
+| `messaging.destination.name` | `{exchange}:{routing key}` | `{exchange}:{routing key}:{queue}` |
+| `rabbitmq.destination.routing_key` | the event's name | the event's name |
+| `rabbitmq.message.delivery_tag` | | the delivery tag |
+| `server.address` / `server.port` | `RABBITMQ_HOST` / 5672 | `RABBITMQ_HOST` / 5672 |
+| `error.type` | the exception's type, when publishing fails | the exception's type, when the handler fails |
+
+They never record the message's body. These conventions are still in development, and RabbitMQ.Client's own
+instrumentation (`RabbitMQ.Client.*` sources) uses an older generation of the same names.
+
 ## End-to-end tests
 `tests/InstrumentedRabbitMqDotNetClient.E2E` plays scenarios against every component, each in its own container
 ([Testcontainers](https://dotnet.testcontainers.org/)): RabbitMQ, Jaeger, and the TestApplication built with this
