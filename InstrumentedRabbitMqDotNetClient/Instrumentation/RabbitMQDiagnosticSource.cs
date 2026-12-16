@@ -66,6 +66,7 @@ namespace InstrumentedRabbitMqDotNetClient.Instrumentation
             {
                 return NoActivity;
             }
+            activity.SetTag("MessageId", eventName);
             AddActivityTags(activity);
             return activity;
         }
