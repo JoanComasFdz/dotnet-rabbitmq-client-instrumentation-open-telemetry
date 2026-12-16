@@ -10,8 +10,8 @@ internal class EventSubscriptionSearcher
 {
     public static IReadOnlyCollection<Type> GetEventSubscriptionTypes()
     {
-        var callingAssembly = Assembly
-            .GetEntryAssembly();
+        var callingAssembly = Assembly.GetEntryAssembly()
+            ?? throw new InvalidOperationException("There is no entry assembly to find the event subscriptions in.");
         Console.WriteLine($"Calling assembly is '{callingAssembly.FullName}'");
 
         // Source: https://stackoverflow.com/questions/8645430/get-all-types-implementing-specific-open-generic-type

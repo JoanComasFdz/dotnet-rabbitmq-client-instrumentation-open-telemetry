@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using RabbitMQ.Client;
 
@@ -43,6 +43,6 @@ namespace InstrumentedRabbitMqDotNetClient.Instrumentation
         /// </summary>
         /// <param name="activity">The span to stop.</param>
         /// <param name="error">What failed, or <c>null</c> when it succeeded.</param>
-        void Stop(Activity activity, Exception error = null);
+        void Stop(Activity activity, Exception? error = null);
     }
 }

@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
 using System;
 using System.Threading;
@@ -11,7 +11,7 @@ internal class ConnectionManager : IConnectionManager, IAsyncDisposable, IDispos
     private readonly ILogger<ConnectionManager> _logger;
     private readonly IFluentConnector _fluentConnector;
     private readonly SemaphoreSlim _lock = new(1, 1);
-    private IConnection _connection;
+    private IConnection? _connection;
 
     public ConnectionManager(ILogger<ConnectionManager> logger, IFluentConnector fluentConnector)
     {

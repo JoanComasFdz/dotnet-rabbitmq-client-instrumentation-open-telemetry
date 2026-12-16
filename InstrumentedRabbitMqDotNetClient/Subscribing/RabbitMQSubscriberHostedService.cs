@@ -22,7 +22,7 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
     private readonly ISubscribingChannel _subscribingChannel;
     private readonly IRabbitMQDiagnosticSource _rabbitMQDiagnosticSource;
 
-    private AsyncEventingBasicConsumer _consumer;
+    private AsyncEventingBasicConsumer? _consumer;
 
     public RabbitMQSubscriberHostedService(
         RabbitMQConfiguration configuration,
@@ -91,7 +91,7 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
         var operationId = activity.TraceId.ToString();
         // The body is only valid during this handler, so it is decoded right away.
         var message = Encoding.UTF8.GetString(ea.Body.Span);
-        Exception error = null;
+        Exception? error = null;
 
         _logger.LogDebug("Received {EventName} with Operation Id {RequestId}. Processing...",
             eventName,
@@ -131,11 +131,12 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
     {
         using var scope = _serviceProvider.CreateScope();
         using var loggerSCope = _logger.BeginScope("{@RequestId}", requestId);
-        EventSubscriptionWrapper wrapper = default;
+        EventSubscriptionWrapper? wrapper = null;
         try
         {
             var eventType = _eventSubscriptionFactory.GetEventType(eventName);
-            var parsedEvent = (IEvent) JsonConvert.DeserializeObject(content, eventType);
+            var parsedEvent = (IEvent?)JsonConvert.DeserializeObject(content, eventType)
+                ?? throw new InvalidOperationException($"The message for {eventName} holds no event.");
             wrapper = _eventSubscriptionFactory.CreateEventBusSubscription(scope.ServiceProvider, eventName);
 
             await wrapper.HandleEventAsync(parsedEvent, requestId).ConfigureAwait(false);
@@ -160,7 +161,10 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
             _consumer.ReceivedAsync -= ReceivedEventHandlerAsync;
         }
 
-        _subscribingChannel.Channel?.Dispose();
+        if (_subscribingChannel.HasChannel)
+        {
+            _subscribingChannel.Channel.Dispose();
+        }
 
         _logger.LogInformation("InstrumentedRabbitMqDotNetClient is disposed.");
         base.Dispose();

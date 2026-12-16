@@ -69,8 +69,8 @@ namespace InstrumentedRabbitMqDotNetClient.Connection
 
         public async Task<IConnection> ConnectAsync(CancellationToken cancellationToken = default)
         {
-            IConnection result = null;
-            Exception connectionException;
+            IConnection? result = null;
+            Exception? connectionException;
             do
             {
                 connectionException = null;
