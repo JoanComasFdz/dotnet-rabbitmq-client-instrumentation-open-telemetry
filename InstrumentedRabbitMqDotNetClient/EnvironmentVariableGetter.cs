@@ -1,10 +1,11 @@
-﻿using System;
+﻿using InstrumentedRabbitMqDotNetClient.Logging;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace InstrumentedRabbitMqDotNetClient
 {
-    internal class EnvironmentVariableGetter
+    internal static class EnvironmentVariableGetter
     {
         private const string NotFound = "%$#NOT_FOUND>>!";
 
@@ -28,15 +29,8 @@ namespace InstrumentedRabbitMqDotNetClient
 
         private static string GetValueOrEmpty(string variableName)
         {
-            try
-            {
-                var value = Environment.GetEnvironmentVariable(variableName);
-                return string.IsNullOrWhiteSpace(value) ? NotFound : value;
-            }
-            catch
-            {
-                return NotFound;
-            }
+            var value = Environment.GetEnvironmentVariable(variableName);
+            return string.IsNullOrWhiteSpace(value) ? NotFound : value;
         }
     }
 }

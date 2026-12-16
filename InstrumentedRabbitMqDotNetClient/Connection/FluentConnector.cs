@@ -1,4 +1,5 @@
-﻿using System;
+﻿using InstrumentedRabbitMqDotNetClient.Logging;
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -6,7 +7,7 @@ using RabbitMQ.Client;
 
 namespace InstrumentedRabbitMqDotNetClient.Connection
 {
-    internal class FluentConnector : IFluentConnector
+    internal sealed class FluentConnector : IFluentConnector
     {
         private readonly ILogger<FluentConnector> _logger;
         private readonly IConnectionFactory _connectionFactory;
@@ -26,7 +27,7 @@ namespace InstrumentedRabbitMqDotNetClient.Connection
         }
     }
 
-    internal class FluentConnectorWithDurationAndInterval
+    internal sealed class FluentConnectorWithDurationAndInterval
     {
         private readonly ILogger<FluentConnector> _logger;
         private readonly IConnectionFactory _connectionFactory;
@@ -48,7 +49,7 @@ namespace InstrumentedRabbitMqDotNetClient.Connection
         }
     }
 
-    internal class FluentConnectorToConnect
+    internal sealed class FluentConnectorToConnect
     {
         private readonly ILogger<FluentConnector> _logger;
         private readonly IConnectionFactory _connectionFactory;
@@ -80,11 +81,7 @@ namespace InstrumentedRabbitMqDotNetClient.Connection
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    _logger.LogInformation(
-                        "Connection to event bus failed, trying again in {intervalInSeconds} seconds until {untilInLongTimeString}... Error is: {ConnectionError}",
-                        _interval.Seconds,
-                        _until.ToLongTimeString(),
-                        e.Message);
+                    _logger.ConnectionFailed(_interval.TotalSeconds, _until, e.Message);
                     connectionException = e;
 
                     await Task.Delay(_interval, cancellationToken).ConfigureAwait(false);
@@ -94,7 +91,7 @@ namespace InstrumentedRabbitMqDotNetClient.Connection
 
             if (result == null)
             {
-                throw new Exception($"Could not connect to RabbitMQs after trying for '{_interval}'.");
+                throw new TimeoutException($"Could not connect to RabbitMQ before {_until:u}.", connectionException);
             }
 
             return result;

@@ -48,3 +48,6 @@ dotnet_diagnostic.SA1300.severity = none
 
 # SA1200: Using directives should be placed correctly: VS tempalte default. Only useful for edge cases.
 dotnet_diagnostic.SA1200.severity = none
+
+# CA1812: Internal class that is apparently never instantiated: The dependency injection container creates them (ServicesConfigurationExtensions), which the analyzer cannot see.
+dotnet_diagnostic.CA1812.severity = none

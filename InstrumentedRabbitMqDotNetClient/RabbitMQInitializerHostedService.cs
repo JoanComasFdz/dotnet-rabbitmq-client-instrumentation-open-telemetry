@@ -8,7 +8,7 @@ using RabbitMQ.Client;
 using InstrumentedRabbitMqDotNetClient.Subscribing;
 using InstrumentedRabbitMqDotNetClient.Publishing;
 
-internal class RabbitMQInitializerHostedService(
+internal sealed class RabbitMQInitializerHostedService(
     RabbitMQConfiguration configuration,
     IConnectionManager connectionManager,
     SubscribingChannel subscribingChannel,

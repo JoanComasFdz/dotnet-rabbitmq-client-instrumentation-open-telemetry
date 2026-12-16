@@ -1,4 +1,5 @@
-﻿using System;
+﻿using InstrumentedRabbitMqDotNetClient.Logging;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using InstrumentedRabbitMqDotNetClient.Contracts;
@@ -7,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace InstrumentedRabbitMqDotNetClient.Subscribing;
 
-internal class EventSubscriptionFactory : IEventSubscriptionFactory
+internal sealed class EventSubscriptionFactory : IEventSubscriptionFactory
 {
     private readonly Dictionary<string, EventSubscriptionInfo> _subscriptionTypesByEventName;
     private readonly ILogger<EventSubscriptionFactory> _logger;
@@ -61,7 +62,7 @@ internal class EventSubscriptionFactory : IEventSubscriptionFactory
         }
         catch (Exception)
         {
-            _logger.LogCritical("Unable to instantiate an event subscription for event {eventName}. Check if there is a type being injected in the constructor which is not properly registered in the Startup.ConfigureServices() method.", eventName);
+            _logger.SubscriptionNotCreated(eventName);
             throw;
         }
     }

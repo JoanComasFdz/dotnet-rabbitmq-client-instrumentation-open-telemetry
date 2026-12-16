@@ -12,7 +12,7 @@ internal interface ISubscribingChannel
     public bool HasChannel { get; }
 }
 
-internal class SubscribingChannel : ISubscribingChannel
+internal sealed class SubscribingChannel : ISubscribingChannel
 {
     private IChannel? _channel;
 
