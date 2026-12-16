@@ -13,25 +13,23 @@ internal class RabbitMQInitializerHostedService(
     SubscribingChannel subscribingChannel,
     PublishingChannel publishingChannel) : IHostedService
 {
-    public Task StartAsync(CancellationToken cancellationToken)
+    public async Task StartAsync(CancellationToken cancellationToken)
     {
         // Establish the connection
-        var connection = connectionManager.Connection;
+        var connection = await connectionManager.GetConnectionAsync(cancellationToken).ConfigureAwait(false);
 
         // Subscribing
-        var subscriptionModel = connection.CreateModel();
-        subscriptionModel.ExchangeDeclare(exchange: configuration.Exchange, type: ExchangeType.Topic, true);
-        subscriptionModel.QueueDeclare(configuration.QueueName, true, false);
-        subscriptionModel.BasicQos(0, 1, false);
+        var subscriptionChannel = await connection.CreateChannelAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+        await subscriptionChannel.ExchangeDeclareAsync(exchange: configuration.Exchange, type: ExchangeType.Topic, durable: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+        await subscriptionChannel.QueueDeclareAsync(configuration.QueueName, durable: true, exclusive: false, autoDelete: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+        await subscriptionChannel.BasicQosAsync(0, 1, false, cancellationToken).ConfigureAwait(false);
 
-        subscribingChannel.SetChannel(subscriptionModel);
+        subscribingChannel.SetChannel(subscriptionChannel);
 
         // Publishing
-        var publishingModel = connection.CreateModel();
-        publishingModel.ExchangeDeclare(exchange: configuration.Exchange, type: ExchangeType.Topic, true);
-        publishingChannel.SetChannel(publishingModel);
-
-        return Task.CompletedTask;
+        var publishingChannelInstance = await connection.CreateChannelAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+        await publishingChannelInstance.ExchangeDeclareAsync(exchange: configuration.Exchange, type: ExchangeType.Topic, durable: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+        publishingChannel.SetChannel(publishingChannelInstance);
     }
 
     public Task StopAsync(CancellationToken cancellationToken)

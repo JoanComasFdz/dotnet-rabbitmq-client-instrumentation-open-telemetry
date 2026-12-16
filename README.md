@@ -63,9 +63,9 @@ public record MyEvent : IEvent
 
     1. A minimal api method:
         ```csharp
-        string Publish([FromServices] IEventPublisher eventPublisher)
+        async Task<string> Publish([FromServices] IEventPublisher eventPublisher, CancellationToken cancellationToken)
         {
-            eventPublisher.Publish(new TestEvent());
+            await eventPublisher.PublishAsync(new TestEvent(), cancellationToken);
             return $"Event Published at {DateTime.Now.ToLongDateString()} - {DateTime.Now.ToLongTimeString()}";
         }
 
@@ -82,9 +82,9 @@ public record MyEvent : IEvent
                 _eventPublisher = eventPublisher;
             }
 
-            public void DoSomething()
+            public async Task DoSomethingAsync()
             {
-                this._eventPublisher.Publish(new MyEvent())
+                await this._eventPublisher.PublishAsync(new MyEvent());
             }
         }
         ```
@@ -126,6 +126,7 @@ Looks like MassTransit is using a different approach, so its worth exploring:
 ### Features
 - [x] Upgrade to .NET8.
 - [x] Upgrade to .NET 11.
+- [x] Upgrade to RabbitMQ.Client 7 (fully async API, `IEventPublisher.PublishAsync`).
 - [x] Reuse same connection in both publishing and subscribing.
 - [ ] Rename to `JoanComasFdz.RabbitMQ`.
 - [ ] Allow publishing to different exchanges.

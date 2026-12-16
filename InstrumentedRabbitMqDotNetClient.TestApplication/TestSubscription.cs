@@ -14,15 +14,13 @@ namespace InstrumentedRabbitMqDotNetClient.TestApplication
             _logger = loggerFactory.CreateLogger<TestSubscription>();
         }
 
-        public Task HandleEventAsync(TestEvent theEvent, string operationId)
+        public async Task HandleEventAsync(TestEvent theEvent, string operationId)
         {
             _logger.LogInformation("[OperationId: {operationId}] The TestSubscription will handle event {event}...", operationId, theEvent.EventName);
 
-            _publisher.Publish(new TestEvent2());
+            await _publisher.PublishAsync(new TestEvent2());
 
             _logger.LogInformation("[OperationId: {operationId}] The TestSubscription has finished processing event {event}.", operationId, theEvent.EventName);
-
-            return Task.CompletedTask;
         }
     }
 }

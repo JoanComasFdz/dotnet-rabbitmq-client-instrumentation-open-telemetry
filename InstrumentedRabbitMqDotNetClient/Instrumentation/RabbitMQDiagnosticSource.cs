@@ -55,7 +55,7 @@ namespace InstrumentedRabbitMqDotNetClient.Instrumentation
             props.Headers[key] = value;
         }
 
-        public Activity StartProcess(IBasicProperties props, string eventName)
+        public Activity StartProcess(IReadOnlyBasicProperties props, string eventName)
         {
             var processEventName = $"{RabbitMQDiagnosticSourceName}.Process";
             var parentContext = Propagator.Extract(default, props, ExtractTraceContextFromBasicProperties);
@@ -70,7 +70,7 @@ namespace InstrumentedRabbitMqDotNetClient.Instrumentation
             return activity;
         }
 
-        private static IEnumerable<string> ExtractTraceContextFromBasicProperties(IBasicProperties props, string key)
+        private static IEnumerable<string> ExtractTraceContextFromBasicProperties(IReadOnlyBasicProperties props, string key)
         {
             if (props.Headers == null)
             {
@@ -82,8 +82,12 @@ namespace InstrumentedRabbitMqDotNetClient.Instrumentation
                 return Enumerable.Empty<string>();
             }
 
-            var bytes = value as byte[];
-            return new[] { Encoding.UTF8.GetString(bytes) };
+            return value switch
+            {
+                byte[] bytes => new[] { Encoding.UTF8.GetString(bytes) },
+                string text => new[] { text },
+                _ => Enumerable.Empty<string>()
+            };
         }
 
         private static void AddActivityTags(Activity activity)

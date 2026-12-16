@@ -25,7 +25,7 @@ namespace InstrumentedRabbitMqDotNetClient.Instrumentation
         /// <param name="props">The basic properties instance coming from the RabbitMQ connection.</param>
         /// <param name="eventName">The name (or routingKey) of the event being processed.</param>
         /// <returns></returns>
-        Activity StartProcess(IBasicProperties props, string eventName);
+        Activity StartProcess(IReadOnlyBasicProperties props, string eventName);
 
         /// <summary>
         /// <para>

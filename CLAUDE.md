@@ -61,7 +61,7 @@ Access RabbitMQ Management: http://localhost:15672 (guest/guest)
 4. **Publishing** (`Publishing/`)
    - `EventPublisher`: Scoped service injected where events need to be published
    - Serializes events to JSON, creates OpenTelemetry activity (Producer), injects trace context into message headers
-   - Uses BasicPublish with the event's `EventName` as the routing key
+   - Uses BasicPublishAsync (RabbitMQ.Client 7, fully async) with the event's `EventName` as the routing key
 
 5. **Subscribing** (`Subscribing/`)
    - `RabbitMQSubscriberHostedService`: Background service that consumes from the queue
@@ -119,7 +119,7 @@ builder.Services.AddRabbitMQ(serviceName);  // serviceName becomes queue name
 
 1. Create a record/class implementing `IEvent`
 2. Inject `IEventPublisher` (scoped)
-3. Call `eventPublisher.Publish(new MyEvent())`
+3. Call `await eventPublisher.PublishAsync(new MyEvent())` (the synchronous `Publish` is obsolete)
 4. Event is serialized to JSON, routing key = `EventName`, trace context injected into headers
 
 ### Subscribing to Events
