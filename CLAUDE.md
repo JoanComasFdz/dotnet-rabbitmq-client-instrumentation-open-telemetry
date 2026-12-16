@@ -14,7 +14,7 @@
 
 - Tracing changes go in `InstrumentedRabbitMqDotNetClient/Instrumentation/RabbitMQDiagnosticSource.cs`; the publisher and the subscriber only call it.
 - Serialize events with Newtonsoft.Json, not System.Text.Json.
-- RabbitMQ.Client 7 is async-only: keep the library async end to end. `IEventPublisher.Publish` is an obsolete sync wrapper; add no others.
+- RabbitMQ.Client 7 is async-only: keep the library async end to end, with no blocking wrappers (`.GetAwaiter().GetResult()`, `.Result`, `.Wait()`).
 - The library treats warnings as errors, with every CA analyzer and nullable reference types on. Log through the `[LoggerMessage]` methods in `InstrumentedRabbitMqDotNetClient/Logging/Log.cs`, never `_logger.Log…` directly.
 - Open every PR against `main`. Stacked PRs here were merged into each other's branches instead of `main`.
 
