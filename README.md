@@ -125,6 +125,7 @@ Looks like MassTransit is using a different approach, so its worth exploring:
 
 ### Features
 - [x] Upgrade to .NET8.
+- [x] Upgrade to .NET 11.
 - [x] Reuse same connection in both publishing and subscribing.
 - [ ] Rename to `JoanComasFdz.RabbitMQ`.
 - [ ] Allow publishing to different exchanges.
