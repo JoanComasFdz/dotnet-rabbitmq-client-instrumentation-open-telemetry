@@ -24,6 +24,14 @@ Run the test application:
 dotnet run --project InstrumentedRabbitMqDotNetClient.TestApplication/InstrumentedRabbitMqDotNetClient.TestApplication.csproj
 ```
 
+Run the end-to-end tests (needs Docker; starts RabbitMQ, Jaeger and the TestApplication in containers):
+```bash
+dotnet test --project tests/InstrumentedRabbitMqDotNetClient.E2E
+```
+Set `TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX=mirror.gcr.io` when Docker Hub rate-limits pulls. `global.json` opts
+`dotnet test` into Microsoft.Testing.Platform (xunit v3). Writing a scenario follows the binding
+`tests/InstrumentedRabbitMqDotNetClient.E2E/E2E-TEST-CODE-RULES.md`.
+
 ## Testing with Docker
 
 Start RabbitMQ:
