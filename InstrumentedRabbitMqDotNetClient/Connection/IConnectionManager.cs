@@ -1,9 +1,11 @@
-﻿using RabbitMQ.Client;
+using System.Threading;
+using System.Threading.Tasks;
+using RabbitMQ.Client;
 
 namespace InstrumentedRabbitMqDotNetClient.Connection
 {
     internal interface IConnectionManager
     {
-        IConnection Connection { get; }
+        Task<IConnection> GetConnectionAsync(CancellationToken cancellationToken = default);
     }
 }

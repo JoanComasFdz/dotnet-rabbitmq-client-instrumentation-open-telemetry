@@ -1,4 +1,4 @@
-using InstrumentedRabbitMqDotNetClient;
+﻿using InstrumentedRabbitMqDotNetClient;
 using InstrumentedRabbitMqDotNetClient.Publishing;
 using InstrumentedRabbitMqDotNetClient.TestApplication;
 using Microsoft.AspNetCore.Mvc;
@@ -48,9 +48,9 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-string Publish([FromServices] IEventPublisher eventPublisher)
+async Task<string> Publish([FromServices] IEventPublisher eventPublisher, CancellationToken cancellationToken)
 {
-    eventPublisher.Publish(new TestEvent());
+    await eventPublisher.PublishAsync(new TestEvent(), cancellationToken);
     return $"Event Published at {DateTime.Now.ToLongDateString()} - {DateTime.Now.ToLongTimeString()}";
 }
 

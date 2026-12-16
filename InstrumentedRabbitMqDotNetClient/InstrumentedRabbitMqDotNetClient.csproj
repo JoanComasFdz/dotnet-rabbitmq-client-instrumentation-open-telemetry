@@ -3,15 +3,15 @@
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <PackageId>InstrumentedRabbitMqDotNetClient</PackageId>
-    <Version>5.5.0</Version>
+    <Version>6.0.0</Version>
     <Authors>JoanComas Team</Authors>
     <Company></Company>
     <TargetFramework>net11.0</TargetFramework>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <PackageReleaseNotes>.NET 11 Version</PackageReleaseNotes>
+    <PackageReleaseNotes>.NET 11 and RabbitMQ.Client 7. Adds IEventPublisher.PublishAsync; Publish is obsolete.</PackageReleaseNotes>
     <AnalysisMode>AllEnabledByDefault</AnalysisMode>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <PackageVersion>5.5.0</PackageVersion>
+    <PackageVersion>6.0.0</PackageVersion>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,7 +21,7 @@
     </PackageReference>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="11.0.1" />
     <PackageReference Include="OpenTelemetry.Api" Version="1.22.0" />
-    <PackageReference Include="RabbitMQ.Client" Version="6.8.1" />
+    <PackageReference Include="RabbitMQ.Client" Version="7.3.1" />
   </ItemGroup>
 
   <ItemGroup>
