@@ -5,7 +5,7 @@ using InstrumentedRabbitMqDotNetClient.Contracts;
 
 namespace InstrumentedRabbitMqDotNetClient.Subscribing;
 
-internal class EventSubscriptionWrapper : IEventSubscription<IEvent>
+internal sealed class EventSubscriptionWrapper : IEventSubscription<IEvent>
 {
     private readonly object _subscriptionInstance;
 

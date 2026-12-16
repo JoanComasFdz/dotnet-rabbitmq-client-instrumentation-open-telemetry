@@ -1,4 +1,5 @@
-﻿using System;
+﻿using InstrumentedRabbitMqDotNetClient.Logging;
+using System;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,7 +12,7 @@ using RabbitMQ.Client;
 
 namespace InstrumentedRabbitMqDotNetClient.Publishing
 {
-    internal class EventPublisher : IEventPublisher
+    internal sealed class EventPublisher : IEventPublisher
     {
         private readonly RabbitMQConfiguration _configuration;
         private readonly IPublishingChannel _publishingChannel;
@@ -75,18 +76,11 @@ namespace InstrumentedRabbitMqDotNetClient.Publishing
                         cancellationToken: cancellationToken)
                     .ConfigureAwait(false);
 
-                // Never the payload: an event's content can be personal or secret, and logs are kept and shown widely.
-                _logger.LogDebug(
-                    "Published event {EventName} to exchange {ExchangeName} with RootActivityId {RootActivityId}, ActivityId {ActivityId}, ActivityParentId {ActivityParentId}.",
-                    theEvent.EventName,
-                    _configuration.Exchange,
-                    activity.RootId,
-                    activity.Id,
-                    activity.ParentId);
+                _logger.Published(theEvent.EventName, _configuration.Exchange, activity.RootId, activity.Id, activity.ParentId);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error when publishing event {EventName} to exchange {ExchangeName}.", theEvent.EventName, _configuration.Exchange);
+                _logger.PublishFailed(ex, theEvent.EventName, _configuration.Exchange);
                 error = ex;
                 throw;
             }

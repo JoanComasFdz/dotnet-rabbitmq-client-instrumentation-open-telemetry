@@ -6,7 +6,7 @@ using InstrumentedRabbitMqDotNetClient.Contracts;
 
 namespace InstrumentedRabbitMqDotNetClient;
 
-internal class EventSubscriptionSearcher
+internal static class EventSubscriptionSearcher
 {
     public static IReadOnlyCollection<Type> GetEventSubscriptionTypes()
     {

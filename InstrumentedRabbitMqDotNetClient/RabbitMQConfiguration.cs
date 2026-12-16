@@ -1,6 +1,6 @@
 ﻿namespace InstrumentedRabbitMqDotNetClient
 {
-    internal class RabbitMQConfiguration
+    internal sealed class RabbitMQConfiguration
     {
         public required string Host { get; init; }
 
