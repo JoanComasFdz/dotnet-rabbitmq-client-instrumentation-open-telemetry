@@ -1,36 +1,48 @@
-# dotnet-rabbitmq-client-instrumentation-app-insights
+# dotnet-rabbitmq-client-instrumentation-open-telemetry
 
 [![CI](https://github.com/JoanComasFdz/dotnet-rabbitmq-client-instrumentation-open-telemetry/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JoanComasFdz/dotnet-rabbitmq-client-instrumentation-open-telemetry/actions/workflows/ci.yml)
-A RabbitMQ client for ASP.NET Core 11 with Open Telemetry instrumentation so that events are properly traced and compatible with any distributed tracing system.
+
+A RabbitMQ client for ASP.NET Core 11 with OpenTelemetry instrumentation, so that events are traced from the request
+that publishes them to the handlers that process them, in any distributed tracing system.
 
 ![Instrumented RabbitMQ in Jaeger](https://i.imgur.com/7TyJBVR.png)
 
+## Try it
+
+1. Start RabbitMQ:
+```bash
+docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:4-management
+```
+
+2. Start Jaeger (its UI on 16686, OTLP over HTTP on 4318):
+```bash
+docker run -d --name jaeger -p 16686:16686 -p 4318:4318 jaegertracing/jaeger:2.23.0
+```
+
+3. Run the TestApplication (its settings come from `Properties/launchSettings.json`):
+```bash
+dotnet run --project InstrumentedRabbitMqDotNetClient.TestApplication
+```
+
+4. Publish an event: `GET http://localhost:5000/publish` (or the first request in `api.http`).
+
+5. Open Jaeger at http://localhost:16686, select the service `RabbitMQTestApplication`, click **Find Traces**, and
+   open the trace `RabbitMQTestApplication: GET /publish`.
+
 ## How to use
 
-1. Start RabbitMQ in Docker:
-```bash
-docker run -d --hostname rabbitmq --name rabbitmq -p 15672:15672 -p 5672:5672 rabbitmq:3-management
-```
+### Configure
+The library reads its settings from environment variables, and `AddRabbitMQ` throws at startup if one is missing:
 
-2. Start Jaeger in Docker:
-```bash
-docker run -d --name jaeger -e COLLECTOR_ZIPKIN_HOST_PORT=9411 -e COLLECTOR_OTLP_ENABLED=true -p 4317:4317 -p 4318:4318 -p 5775:5775/udp -p 5778:5778 -p 6831:6831/udp -p 6832:6832/udp -p 14250:14250 -p 14268:14268 -p 14269:14269 -p 16686:16686 -p 9411:9411 jaegertracing/all-in-one:latest
-```
-
-3. Run the `InstrumentedRabbitMqDotNetClient.TestApplication`
-
-4. Execut the GET method in the `api.http` file.
-
-5. Open Jaeger: http://localhost:16686
-
-6. In Service, select `RabbitMQTestApplication`
-
-7. Click on `Find traces`.
-
-8. Click on the trace `RabbitMQTestApplication: /publish`
+| Variable | What |
+|---|---|
+| `RABBITMQ_HOST` | The RabbitMQ server's host name. |
+| `RABBITMQ_EXCHANGE` | The topic exchange to publish to and consume from. |
+| `RABBITMQ_USER` | The user to connect as. |
+| `RABBITMQ_PASSWORD` | Its password. |
 
 ### Register it in Program
-1. In the `Program` class, add `AddRabbitMqInstrumentation()` to your existing OpenTelemetry code:
+1. Add `AddRabbitMqInstrumentation()` to your OpenTelemetry tracing:
 
 ```csharp
 builder.Services.AddOpenTelemetry().WithTracing(tracerProviderBuilder =>
@@ -47,58 +59,56 @@ builder.Services.AddOpenTelemetry().WithTracing(tracerProviderBuilder =>
 });
 ```
 
-2. Afterwards, add the following line:
+2. Add RabbitMQ; the argument is the name of your app's queue:
 ```csharp
 builder.Services.AddRabbitMQ(serviceName);
 ```
 
 ### Create an event
-1. Declare a `record` that inherits from `IEvent`.
+Declare a `record` that implements `IEvent`. Its `EventName` is the routing key, and it needs a public parameterless
+constructor: the library creates one to read the name.
 ```csharp
 public record MyEvent : IEvent
 {
     public string EventName => "my.event";
 }
 ```
+
 ### Publish an event
-1. Inject `IEventPublisher` in:
+Inject `IEventPublisher` and call `PublishAsync`. The event is serialized as JSON.
 
-    1. A minimal api method:
-        ```csharp
-        async Task<string> Publish([FromServices] IEventPublisher eventPublisher, CancellationToken cancellationToken)
+- In a minimal API method:
+    ```csharp
+    async Task<string> Publish([FromServices] IEventPublisher eventPublisher, CancellationToken cancellationToken)
+    {
+        await eventPublisher.PublishAsync(new MyEvent(), cancellationToken);
+        return "Published";
+    }
+
+    app.MapGet("/publish", Publish);
+    ```
+- In a class:
+    ```csharp
+    public class MyClass(IEventPublisher eventPublisher)
+    {
+        public async Task DoSomethingAsync()
         {
-            await eventPublisher.PublishAsync(new TestEvent(), cancellationToken);
-            return $"Event Published at {DateTime.Now.ToLongDateString()} - {DateTime.Now.ToLongTimeString()}";
+            await eventPublisher.PublishAsync(new MyEvent());
         }
-
-        app.MapGet("/publish", Publish);
-        ```
-    2. a class:
-        ```csharp
-        public class MyClass
-        {
-            private readonly IEventPublisher _eventPublisher;
-
-            public MyClass(IEventPublisher eventPublisher)
-            {
-                _eventPublisher = eventPublisher;
-            }
-
-            public async Task DoSomethingAsync()
-            {
-                await this._eventPublisher.PublishAsync(new MyEvent());
-            }
-        }
-        ```
+    }
+    ```
 
 ### Subscribe to an event
-1. Create a class to inherit from `IEventSubscription<MyEvent>`:
+Create a class that implements `IEventSubscription<MyEvent>`. The library finds it at startup (in your app's own
+assembly), binds your queue to the event's routing key, and creates a new instance, with its dependencies injected,
+for every message. `operationId` is the trace's ID, for your logs.
 ```csharp
 public class MyEventSubscription : IEventSubscription<MyEvent>
 {
     public Task HandleEventAsync(MyEvent receivedEvent, string operationId)
     {
         // Your logic here.
+        return Task.CompletedTask;
     }
 }
 ```
@@ -120,20 +130,18 @@ docker exec rabbitmq rabbitmqctl delete_queue <queue name>
 ```
 
 ## Instrumentation
-The aporoach is based on my  repo [dotnet-rabbitmq-client-instrumentation-app-insights](https://github.com/JoanComasFdz/dotnet-rabbitmq-client-instrumentation-app-insights), where App Insights has been removed and Open Telemtry has been added.
-
-Ultimately, it uses the same structure with all parts of the library calling the `RabbitMQDiagnosticSource` class. Is this class that has been updated to use ActivitySource and Activity in the correct way.
-
-The work in this class is based on:
+The approach comes from my repo [dotnet-rabbitmq-client-instrumentation-app-insights](https://github.com/JoanComasFdz/dotnet-rabbitmq-client-instrumentation-app-insights),
+with Application Insights replaced by OpenTelemetry. It is based on:
 - https://www.mytechramblings.com/posts/getting-started-with-opentelemetry-and-dotnet-core/
 - https://github.com/karlospn/opentelemetry-tracing-demo
 
 ### How it works
-A [DiagnosticSource](https://github.com/dotnet/runtime/blob/main/src/libraries/System.Diagnostics.DiagnosticSource/src/DiagnosticSourceUsersGuide.md) is available in the `Instrumentation` folder and contains all the necessary code to instrument the calls to and from RabbitMQ.
-
-The `EventPublisher` uses it to start the activity.
-
-The `RabbitMQSubscriberHostedService` uses it to start processing the event and to to signal that the event processing has finished.
+Every part of the library that traces goes through `RabbitMQDiagnosticSource` (in `Instrumentation/`), which creates
+the spans with an `ActivitySource` named `RabbitMqClient` (the source `AddRabbitMqInstrumentation()` adds):
+- `EventPublisher` starts a producer span for every publish, and the trace context goes into the message's headers
+  (W3C `traceparent`).
+- `RabbitMQSubscriberHostedService` reads it back from the headers and starts a consumer span as its child, so the
+  handler's work, and whatever it publishes in turn, joins the same trace.
 
 ### What the spans record
 The spans follow OpenTelemetry's [semantic conventions for RabbitMQ](https://opentelemetry.io/docs/specs/semconv/messaging/rabbitmq/) (v1.46.0):
@@ -173,13 +181,13 @@ The [CI workflow](.github/workflows/ci.yml) builds the solution and runs them on
 How to write one: [E2E-TEST-CODE-RULES.md](tests/InstrumentedRabbitMqDotNetClient.E2E/E2E-TEST-CODE-RULES.md).
 
 ## Further work
-Looks like MassTransit is using a different approach, so its worth exploring:
+MassTransit uses a different approach, worth exploring:
 - https://masstransit-project.com/advanced/monitoring/diagnostic-source.html
 - https://github.com/alexeyzimarev/ndc-2020-talk-tracetrace/
 - [![OpenMetrics, OpenTracing, OpenTelemetry - are we there yet? - Alexey Zimarev - NDC Oslo 2020](https://img.youtube.com/vi/0vl-4OhPyQY/0.jpg)](https://www.youtube.com/watch?v=0vl-4OhPyQY)
 
 ### Features
-- [x] Upgrade to .NET8.
+- [x] Upgrade to .NET 8.
 - [x] Upgrade to .NET 11.
 - [x] Upgrade to RabbitMQ.Client 7 (fully async API, `IEventPublisher.PublishAsync`).
 - [x] End-to-end tests with Testcontainers.
