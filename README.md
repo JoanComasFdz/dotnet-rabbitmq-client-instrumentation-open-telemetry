@@ -122,6 +122,9 @@ The queue is durable and not auto-deleted, and messages are published persistent
 stopped or restarting wait in its queue.
 
 ### Upgrading from 5.x
+`IEventPublisher.Publish` is gone: await `PublishAsync` instead. RabbitMQ.Client 7 can only publish asynchronously,
+and blocking on it ties up a thread-pool thread until RabbitMQ answers.
+
 5.x declared the queue as auto-deleted and without a dead-letter exchange. RabbitMQ refuses to declare an existing
 queue with other settings (`PRECONDITION_FAILED`), so delete your app's queue once, with your app stopped, before
 starting it with 6.0:

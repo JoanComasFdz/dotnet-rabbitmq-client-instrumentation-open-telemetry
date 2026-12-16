@@ -39,12 +39,6 @@ namespace InstrumentedRabbitMqDotNetClient.Publishing
             return PublishEventAsync(theEvent, payload, cancellationToken);
         }
 
-        [Obsolete("RabbitMQ.Client is fully asynchronous since version 7. Use PublishAsync instead.")]
-        public void Publish(IEvent theEvent)
-        {
-            PublishAsync(theEvent).GetAwaiter().GetResult();
-        }
-
         private static string GetPayload(IEvent theEvent)
         {
             var payload = JsonConvert.SerializeObject(theEvent, new JsonSerializerSettings
