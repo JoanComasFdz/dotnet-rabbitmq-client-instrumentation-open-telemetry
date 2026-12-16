@@ -27,7 +27,7 @@ namespace InstrumentedRabbitMqDotNetClient.Instrumentation
 
         private static readonly Activity NoActivity = new ("");
 
-        public Activity StartSend(IBasicProperties props, string eventName, string payload)
+        public Activity StartSend(IBasicProperties props, string eventName)
         {
             var sendEventName = $"{RabbitMQDiagnosticSourceName}.Send";
             var activity = ActivitySource.StartActivity(sendEventName, ActivityKind.Producer);
@@ -36,7 +36,6 @@ namespace InstrumentedRabbitMqDotNetClient.Instrumentation
                 return NoActivity;
             }
             activity.SetTag("MessageId", eventName);
-            activity.SetTag("MessageContent", payload);
             AddActivityToHeader(activity, props);
             return activity;
         }

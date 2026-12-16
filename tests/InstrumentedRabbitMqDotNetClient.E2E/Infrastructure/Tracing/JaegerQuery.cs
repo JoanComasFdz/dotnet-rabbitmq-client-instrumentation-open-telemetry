@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Vocabulary;
@@ -45,7 +45,8 @@ internal sealed class JaegerQuery : IDisposable
                     ReadParentId(span),
                     Span.Read(span.GetProperty("operationName").GetString()!, tags.GetValueOrDefault(MessageIdTag)),
                     Service.Read(serviceName),
-                    tags.GetValueOrDefault("otel.status_code") == "ERROR" || tags.GetValueOrDefault("error") == "true"));
+                    tags.GetValueOrDefault("otel.status_code") == "ERROR" || tags.GetValueOrDefault("error") == "true",
+                    tags.Values.Any(IsAJsonObject)));
             }
         }
 
@@ -58,6 +59,12 @@ internal sealed class JaegerQuery : IDisposable
                 .GroupBy(tag => tag.GetProperty("key").GetString()!)
                 .ToDictionary(group => group.Key, group => ValueOf(group.First().GetProperty("value")))
             : [];
+
+    private static bool IsAJsonObject(string value)
+    {
+        var trimmed = value.Trim();
+        return trimmed.StartsWith('{') && trimmed.EndsWith('}');
+    }
 
     private static string ValueOf(JsonElement value) => value.ValueKind switch
     {

@@ -11,13 +11,13 @@ namespace InstrumentedRabbitMqDotNetClient.Instrumentation
     internal interface IRabbitMQDiagnosticSource
     {
         /// <summary>
-        /// Creates an Start activity and tells a diagnostic listener to start it.
+        /// Creates an Start activity and tells a diagnostic listener to start it. It never records the message's body:
+        /// an event's content can be personal or secret, and traces are kept and shown widely.
         /// </summary>
         /// <param name="props">The basic properties instance coming from the RabbitMQ connection.</param>
         /// <param name="eventName">The name (or routingKey) of the event being published.</param>
-        /// <param name="payload">The data to be sent (or event content).</param>
         /// <returns>The activity already started.</returns>
-        Activity StartSend(IBasicProperties props, string eventName, string payload);
+        Activity StartSend(IBasicProperties props, string eventName);
 
         /// <summary>
         /// Creates a Process activity and tells the diagnostic listener to start it.

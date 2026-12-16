@@ -1,4 +1,4 @@
-using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure;
+﻿using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure;
 using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Http.TestApplication;
 using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Tracing;
 using InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Vocabulary;
@@ -34,6 +34,7 @@ public sealed class PublishTests : BaseE2E
                 new Span.Sent(new Event.TestEventTwo()),
                 new Span.Processed(new Event.TestEventTwo()))
             .IsAllFrom(new Service.TestApplication())
-            .HasNoFailedSpans();
+            .HasNoFailedSpans()
+            .RecordsNoMessageBodies();
     }
 }
