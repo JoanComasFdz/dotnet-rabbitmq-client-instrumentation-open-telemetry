@@ -38,7 +38,7 @@ public sealed record TraceSnapshot(IReadOnlyList<SpanSnapshot> Spans)
 }
 
 /// <summary>
-/// One span: what it records, the service that recorded it, whether it failed, whether one of its tags holds a
+/// One span: what it records, the service that recorded it, whether it failed and with which error type, whether one of its tags holds a
 /// message body (the events travel as JSON objects), and, for a RabbitMQ (producer or consumer) span, its messaging tags.
 /// </summary>
 public sealed record SpanSnapshot(
@@ -47,9 +47,10 @@ public sealed record SpanSnapshot(
     Span What,
     Service Service,
     bool Failed,
+    string? ErrorType,
     bool RecordsAMessageBody,
     MessagingTags? Messaging)
 {
     public string ToShownText() =>
-        $"{What.ToShownText()} ({Service.ToShownText()}){(Failed ? ", failed" : string.Empty)}{(RecordsAMessageBody ? ", records a message body" : string.Empty)}";
+        $"{What.ToShownText()} ({Service.ToShownText()}){(Failed ? $", failed{(ErrorType is null ? string.Empty : $" with {ErrorType}")}" : string.Empty)}{(RecordsAMessageBody ? ", records a message body" : string.Empty)}";
 }

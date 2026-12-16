@@ -48,6 +48,7 @@ internal sealed class JaegerQuery : IDisposable
                     Span.Read(operationName, kind, tags.GetValueOrDefault(RoutingKeyTag)),
                     Service.Read(serviceName),
                     tags.GetValueOrDefault("otel.status_code") == "ERROR" || tags.GetValueOrDefault("error") == "true",
+                    tags.GetValueOrDefault("error.type"),
                     tags.Values.Any(IsAJsonObject),
                     kind is "producer" or "consumer" ? ReadMessagingTags(operationName, kind, tags) : null));
             }

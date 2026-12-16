@@ -36,7 +36,8 @@ public sealed class DeadLetterTests : BaseE2E
                 new Span.Request(new Endpoint.PublishFailing()),
                 new Span.Sent(new Event.TestFailingEvent()),
                 new Span.Processed(new Event.TestFailingEvent()))
-            .HasOnlyFailed(new Span.Processed(new Event.TestFailingEvent()));
+            .HasOnlyFailed(new Span.Processed(new Event.TestFailingEvent()))
+            .ShowsTheErrorType(new Span.Processed(new Event.TestFailingEvent()), "System.InvalidOperationException");
         Asserting.That(log).ShowsNoMessageBodies();
     }
 }

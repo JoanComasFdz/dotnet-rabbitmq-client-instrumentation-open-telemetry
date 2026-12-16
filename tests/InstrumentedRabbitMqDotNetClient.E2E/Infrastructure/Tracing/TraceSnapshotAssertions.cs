@@ -51,6 +51,17 @@ public static class TraceSnapshotAssertions
         return assertingThat;
     }
 
+    /// <summary>The span failed with this error type (<c>error.type</c>: the full name of the exception's type).</summary>
+    public static AssertingThat<TraceSnapshot> ShowsTheErrorType(this AssertingThat<TraceSnapshot> assertingThat, Span span, string errorType)
+    {
+        var trace = assertingThat.InstanceToAssert;
+        var shown = trace.Spans.FirstOrDefault(candidate => candidate.What == span);
+        Assert.True(
+            shown?.ErrorType == errorType,
+            $"The trace shows:{trace.ToShownText()}{Environment.NewLine}but \"{span.ToShownText()}\" was expected to fail with {errorType}.");
+        return assertingThat;
+    }
+
     /// <summary>No span records a message body: an event's content stays out of the trace.</summary>
     public static AssertingThat<TraceSnapshot> RecordsNoMessageBodies(this AssertingThat<TraceSnapshot> assertingThat)
     {
