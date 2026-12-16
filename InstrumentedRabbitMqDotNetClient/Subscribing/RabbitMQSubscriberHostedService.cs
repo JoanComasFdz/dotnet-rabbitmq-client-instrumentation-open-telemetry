@@ -84,11 +84,14 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
         var eventName = ea.RoutingKey;
         var activity = _rabbitMQDiagnosticSource.StartProcess(
             ea.BasicProperties,
-            eventName);
+            ea.Exchange,
+            eventName,
+            _configuration.QueueName,
+            ea.DeliveryTag);
         var operationId = activity.TraceId.ToString();
         // The body is only valid during this handler, so it is decoded right away.
         var message = Encoding.UTF8.GetString(ea.Body.Span);
-        var failure = false;
+        Exception error = null;
 
         _logger.LogDebug("Received {EventName} with Operation Id {RequestId}. Processing...",
             eventName,
@@ -98,14 +101,14 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
         {
             await HandleMessage(operationId, eventName, message).ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // Already logged in HandleMessage.
-            failure = true;
+            error = ex;
         }
         finally
         {
-            if (failure)
+            if (error is not null)
             {
                 // Not requeued: RabbitMQ moves the message to the dead-letter queue, so it is neither lost nor retried forever.
                 await _subscribingChannel.Channel
@@ -119,7 +122,7 @@ internal class RabbitMQSubscriberHostedService : BackgroundService
                     .ConfigureAwait(false);
             }
 
-            _rabbitMQDiagnosticSource.Stop(activity, failure);
+            _rabbitMQDiagnosticSource.Stop(activity, error);
             _logger.LogDebug("Finished processing {EventName} on Operation Id {OperationId}.", eventName, operationId);
         }
     }

@@ -11,7 +11,7 @@ namespace InstrumentedRabbitMqDotNetClient.E2E.Infrastructure.Tracing;
 /// </summary>
 internal sealed class JaegerQuery : IDisposable
 {
-    private const string MessageIdTag = "MessageId";
+    private const string RoutingKeyTag = "rabbitmq.destination.routing_key";
 
     private readonly HttpClient _client;
 
@@ -39,14 +39,17 @@ internal sealed class JaegerQuery : IDisposable
             foreach (var span in trace.GetProperty("spans").EnumerateArray())
             {
                 var tags = ReadTags(span);
+                var operationName = span.GetProperty("operationName").GetString()!;
+                var kind = tags.GetValueOrDefault("span.kind");
                 var serviceName = processes.GetProperty(span.GetProperty("processID").GetString()!).GetProperty("serviceName").GetString()!;
                 spans.Add(new SpanSnapshot(
                     span.GetProperty("spanID").GetString()!,
                     ReadParentId(span),
-                    Span.Read(span.GetProperty("operationName").GetString()!, tags.GetValueOrDefault(MessageIdTag)),
+                    Span.Read(operationName, kind, tags.GetValueOrDefault(RoutingKeyTag)),
                     Service.Read(serviceName),
                     tags.GetValueOrDefault("otel.status_code") == "ERROR" || tags.GetValueOrDefault("error") == "true",
-                    tags.Values.Any(IsAJsonObject)));
+                    tags.Values.Any(IsAJsonObject),
+                    kind is "producer" or "consumer" ? ReadMessagingTags(operationName, kind, tags) : null));
             }
         }
 
@@ -59,6 +62,18 @@ internal sealed class JaegerQuery : IDisposable
                 .GroupBy(tag => tag.GetProperty("key").GetString()!)
                 .ToDictionary(group => group.Key, group => ValueOf(group.First().GetProperty("value")))
             : [];
+
+    private static MessagingTags ReadMessagingTags(string spanName, string kind, Dictionary<string, string> tags) => new(
+        spanName,
+        kind,
+        tags.GetValueOrDefault("messaging.system.name"),
+        tags.GetValueOrDefault("messaging.operation.type"),
+        tags.GetValueOrDefault("messaging.operation.name"),
+        tags.GetValueOrDefault("messaging.destination.name"),
+        tags.GetValueOrDefault(RoutingKeyTag),
+        tags.GetValueOrDefault("rabbitmq.message.delivery_tag"),
+        tags.GetValueOrDefault("server.address"),
+        tags.GetValueOrDefault("server.port"));
 
     private static bool IsAJsonObject(string value)
     {
